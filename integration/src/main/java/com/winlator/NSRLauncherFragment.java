@@ -417,7 +417,7 @@ public final class NSRLauncherFragment extends Fragment {
                     }
                 }
             }
-            catch (IOException | IllegalArgumentException | RuntimeException exception) {
+            catch (IOException | RuntimeException exception) {
                 report.append("Pemetaan drive: pemeriksaan gagal (")
                         .append(exception.getClass().getSimpleName()).append(")\\n");
             }
