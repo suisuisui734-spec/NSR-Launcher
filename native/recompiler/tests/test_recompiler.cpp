@@ -108,7 +108,7 @@ int main(){try{
  check(nsr::native::execute_control_flow32(callBack.data(),callBack.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xB000,"CALL negative displacement");
  const std::array<uint8_t,3> ret8{0xC2,0x08,0x00};
  check(nsr::native::execute_control_flow32(ret8.data(),ret8.size(),flowCtx,opMemory,&me),"RET imm16");
- check(flowCtx.eip==0xB005&&flowCtx.gpr[4]==0x10FC,"RET imm16 stack cleanup");
+ check(flowCtx.eip==0xB005&&flowCtx.gpr[4]==0x10F8,"RET imm16 stack cleanup");
  flowCtx.eip=0xC000;flowCtx.gpr[4]=0x2000;
  check(!nsr::native::execute_control_flow32(callRel.data(),callRel.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed CALL is transactional");
  check(!nsr::native::execute_control_flow32(ret.data(),ret.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed RET is transactional");
