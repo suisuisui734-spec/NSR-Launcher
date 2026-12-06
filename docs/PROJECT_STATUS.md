@@ -26,13 +26,12 @@ One standalone Android APK and one application process. NSR-specific screens are
 
 ## Not yet implemented
 
-- Automatic detection/validation of the NSR executable.
-- Dedicated NSR launch action and launch coordinator.
+- SD-card and non-primary SAF mapping.
 - Dedicated touchscreen/gamepad profile.
 - Robust support for SD cards and non-filesystem SAF document providers.
 - Save backup, diagnostics, and real-device testing.
 
-The game folder mapping is source-integrated but must still be verified on a physical Android device. Android storage permissions and scoped-storage behavior can differ by OS/device. Mapping a folder does not yet launch the game automatically.
+The game folder mapping is source-integrated but must still be verified on a physical Android device. Android storage permissions and scoped-storage behavior can differ by OS/device. The launch request is wired to Winlator's existing flow, but successful game boot has not been verified on a physical device.
 
 ## Build status
 
