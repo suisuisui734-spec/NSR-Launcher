@@ -44,6 +44,28 @@ public final class NSRLauncherFragment extends Fragment {
     private TextView executableStatus;
     private TextView diagnosticsStatus;
     private File detectedExecutable;
+    private boolean initialResumeHandled;
+    private boolean launchInProgress;
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (initialResumeHandled || launchInProgress) return;
+        initialResumeHandled = true;
+        if (!hasSavedLaunchConfiguration()) return;
+        launchGame();
+    }
+
+    private boolean hasSavedLaunchConfiguration() {
+        Uri treeUri = getSavedTreeUri();
+        int containerId = preferences().getInt(KEY_CONTAINER_ID, -1);
+        String driveLetter = preferences().getString(KEY_DRIVE_LETTER, null);
+        if (treeUri == null || containerId < 0 || driveLetter == null || driveLetter.isEmpty()) return false;
+        for (android.content.UriPermission permission : requireContext().getContentResolver().getPersistedUriPermissions()) {
+            if (treeUri.equals(permission.getUri()) && permission.isReadPermission()) return true;
+        }
+        return false;
+    }
 
     @Nullable
     @Override
@@ -538,6 +560,7 @@ public final class NSRLauncherFragment extends Fragment {
             intent.putExtra("container_id", containerId);
             intent.putExtra("exec_path", executablePath);
             intent.putExtra("nsr_controls_profile_id", "9001");
+            launchInProgress = true;
             startActivity(intent);
         }
         catch (IOException exception) {
