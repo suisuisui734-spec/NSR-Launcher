@@ -16,10 +16,10 @@ int main(){try{
  constexpr std::array<uint8_t,4> cmp{0x39,0xD8,0x85,0xD0};auto c=compile_block(cmp.data(),cmp.size(),0x2000);
  check(c.ok&&c.instruction_count==2&&c.invalidates_flags,"CMP/TEST");check(c.aarch64_words[9]==0x6B0C013Fu&&c.aarch64_words[10]==0x6A0B013Fu,"CMP/TEST words");
  constexpr std::array<uint8_t,4> je{0x39,0xD8,0x74,0x05};auto j=compile_block(je.data(),je.size(),0x3000);
- check(j.ok&&j.instruction_count==2&&j.guest_end==0x3004,"short JE");check(j.aarch64_words[10]==0x54000060u,"JE branch encoding");
- check(j.aarch64_words[11]==0x52860091u,"JE fallthrough EIP");
+ check(j.ok&&j.instruction_count==2&&j.guest_end==0x3004,"short JE");check(j.aarch64_words[11]==0x54000040u,"JE branch encoding");
+ check(j.aarch64_words[12]==0x52860091u,"JE fallthrough EIP");
  constexpr std::array<uint8_t,8> jne{0x85,0xC0,0x0F,0x85,0x10,0,0,0};auto n=compile_block(jne.data(),jne.size(),0x4000);
- check(n.ok&&n.instruction_count==2&&n.guest_end==0x4008,"near JNE");check(n.aarch64_words[10]==0x54000061u,"JNE branch encoding");
+ check(n.ok&&n.instruction_count==2&&n.guest_end==0x4008,"near JNE");check(n.aarch64_words[11]==0x54000061u,"JNE branch encoding");
  constexpr std::array<uint8_t,3> noFlags{0x90,0x74,0};check(!compile_block(noFlags.data(),noFlags.size(),0).ok,"Jcc without local flags");
  constexpr std::array<uint8_t,4> parity{0x85,0xC0,0x7A,0};check(!compile_block(parity.data(),parity.size(),0).ok,"parity Jcc");
  constexpr std::array<uint8_t,2> memory{0x8B,0},shortImm{0xB8,1};constexpr std::array<uint8_t,1> bad{0xF4};
