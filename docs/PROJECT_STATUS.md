@@ -13,43 +13,37 @@ One standalone Android APK and one application process. NSR-specific screens are
 - Reuse upstream container/runtime/graphics/audio/X server components.
 - Keep optional runtime payloads separate from the APK when supported by the upstream installation model.
 
-## Source baseline
-
-- Official Winlator parent is pinned as `vendor/official-winlator`.
-- Its nested Android application source is the `app` submodule.
-- Nested upstream dependencies are initialized recursively in CI.
-- Exact SHAs and verified build facts: [UPSTREAM_BASELINE.md](UPSTREAM_BASELINE.md).
-
 ## Implemented in source
 
 - Recursive pinning of Official Winlator source and nested submodules.
-- CI verifies that submodules are checked out at their pinned commits.
-- `integration/apply.py` applies the NSR source overlay to the pinned upstream Android app and fails closed if expected source anchors change.
-- `NSRLauncherFragment` is integrated into the existing MainActivity navigation as the default screen.
-- App display name and navigation label are changed to NSR Launcher.
-- Game folder selection uses Android SAF, requests persistable access, stores the tree URI, and checks that the read permission remains available.
-- Existing Winlator container and shortcut screens are accessible from the NSR screen within the same app process.
+- CI verifies that submodules are checked out at the pinned commits.
+- CI applies `integration/apply.py` to the pinned upstream app before compiling its one APK.
+- NSR screen is the default screen inside the existing MainActivity.
+- User can choose a game folder using SAF and persist the read permission.
+- For folders under Android shared internal storage (primary volume), the app resolves the verified storage path and adds it as an additional drive in a selected Winlator container. No game data is copied.
+- User can open that folder in the selected container's existing Winlator file manager.
+- The feature deliberately rejects non-primary providers and SD-card volumes rather than guessing a POSIX path.
 
 ## Not yet implemented
 
-- SAF-to-Wine filesystem bridge or safe import mechanism.
-- Automatic NSR executable discovery and validation.
-- NSR launch coordinator that selects a container and invokes the existing in-process Winlator launch flow.
-- Dedicated NSR touchscreen/gamepad profile.
+- Automatic detection/validation of the NSR executable.
+- Dedicated NSR launch action and launch coordinator.
+- Dedicated touchscreen/gamepad profile.
+- Robust support for SD cards and non-filesystem SAF document providers.
 - Save backup, diagnostics, and real-device testing.
 
-The folder picker currently stores a URI only. It does not convert that URI into a filesystem path, import game files, or launch the game.
+The game folder mapping is source-integrated but must still be verified on a physical Android device. Android storage permissions and scoped-storage behavior can differ by OS/device. Mapping a folder does not yet launch the game automatically.
 
 ## Build status
 
-The previous upstream-only baseline build succeeded in GitHub Actions run [47637259709](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47637259709). That artifact was an unmodified upstream baseline. A new CI run is triggered by the integration commits and must pass before the modified APK is considered build-verified.
+The first integration build succeeded in GitHub Actions run [47637884503](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47637884503), before the direct game-folder drive-mapping change. The latest change triggers a new CI build; its result must be checked before treating this revision as build-verified.
 
 ## Next gates
 
-1. Verify the integration build and fix compile/runtime issues.
-2. Implement and test the game-file bridge.
-3. Add executable selection and in-process container launch.
-4. Add controller configuration and automated tests.
-5. Validate on the target MediaTek/Mali device; report actual observations only.
+1. Verify compilation of the folder-to-drive integration.
+2. Verify drive visibility on Android/MediaTek hardware.
+3. Detect and validate the game's executable.
+4. Implement the launch action through the existing Winlator in-process flow.
+5. Add controller configuration and automated tests.
 
 No FPS, stability, or game compatibility improvement is claimed until measured on-device.
