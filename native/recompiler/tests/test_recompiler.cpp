@@ -1,4 +1,5 @@
-#include "nsr/recompiler.h"\n#include "nsr/guest_memory.h"
+#include "nsr/recompiler.h"
+#include "nsr/guest_memory.h"
 #include <array>
 #include <iostream>
 #include <stdexcept>
