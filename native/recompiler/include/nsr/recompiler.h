@@ -10,6 +10,7 @@ struct X86Context32 {
     uint32_t eip;
     uint32_t eflags;
     uint32_t flags_valid;
+    uint32_t nzcv; // AArch64 NZCV snapshot; dispatcher restores before condition evaluation
 };
 static_assert(offsetof(X86Context32, eip) == 32);
 static_assert(offsetof(X86Context32, flags_valid) == 40);

@@ -3,7 +3,7 @@
 
 namespace nsr::native {
 namespace {
-enum class Op { Nop, MovImm, MovReg, AddReg, SubReg, XorReg };
+enum class Op { Nop, MovImm, MovReg, AddReg, SubReg, XorReg, CmpReg, TestReg };
 struct Decoded { size_t size; Op op; uint8_t dst; uint8_t src; uint32_t imm; bool flags; };
 constexpr uint32_t kCtx = 8;       // x8 keeps X86Context32*
 constexpr uint32_t kGprBase = 9;   // w9..w16 map guest GPRs
@@ -34,6 +34,8 @@ bool decode(const uint8_t* p, size_t n, size_t at, Decoded& d, std::string& err)
         case 0x01: case 0x03: kind=Op::AddReg; break;
         case 0x29: case 0x2B: kind=Op::SubReg; break;
         case 0x31: case 0x33: kind=Op::XorReg; break;
+        case 0x39: case 0x3B: kind=Op::CmpReg; break;
+        case 0x85: kind=Op::TestReg; break;
         default: { std::ostringstream s; s<<"unsupported opcode 0x"<<std::hex<<unsigned(op); err=s.str(); return false; }
     }
     uint8_t m=0;
@@ -42,7 +44,8 @@ bool decode(const uint8_t* p, size_t n, size_t at, Decoded& d, std::string& err)
     const uint8_t reg=(m>>3)&7, rm=m&7;
     const bool reverse = op==0x8B || op==0x03 || op==0x2B || op==0x33;
     d = {2,kind,uint8_t(reverse?reg:rm),uint8_t(reverse?rm:reg),0,
-         kind==Op::AddReg || kind==Op::SubReg || kind==Op::XorReg};
+         kind==Op::AddReg || kind==Op::SubReg || kind==Op::XorReg ||
+         kind==Op::CmpReg || kind==Op::TestReg};
     return true;
 }
 uint32_t movReg(uint32_t d,uint32_t s) { return 0x2A0003E0u | (s<<16) | d; }
@@ -93,9 +96,15 @@ CompileResult compile_block(const uint8_t* bytes,size_t length,uint32_t start,si
             case Op::Nop: out.push_back(0xD503201Fu); break;
             case Op::MovImm: out.push_back(movz(dst,d.imm)); out.push_back(movk(dst,d.imm)); break;
             case Op::MovReg: out.push_back(movReg(dst,src)); break;
-            case Op::AddReg: out.push_back(tri(0x0B000000u,dst,dst,src)); r.invalidates_flags=true; break;
-            case Op::SubReg: out.push_back(tri(0x4B000000u,dst,dst,src)); r.invalidates_flags=true; break;
-            case Op::XorReg: out.push_back(tri(0x4A000000u,dst,dst,src)); r.invalidates_flags=true; break;
+            case Op::AddReg: out.push_back(tri(0x2B000000u,dst,dst,src)); r.invalidates_flags=true; break;
+            case Op::SubReg: out.push_back(tri(0x6B000000u,dst,dst,src)); r.invalidates_flags=true; break;
+            case Op::XorReg:
+                out.push_back(tri(0x4A000000u,dst,dst,src));
+                out.push_back(tri(0x6A000000u,31,dst,dst));
+                r.invalidates_flags=true;
+                break;
+            case Op::CmpReg: out.push_back(tri(0x6B000000u,31,dst,src)); r.invalidates_flags=true; break;
+            case Op::TestReg: out.push_back(tri(0x6A000000u,31,dst,src)); r.invalidates_flags=true; break;
         }
         at+=d.size; ++r.instruction_count;
     }
@@ -104,7 +113,12 @@ CompileResult compile_block(const uint8_t* bytes,size_t length,uint32_t start,si
     out.push_back(movz(17,next));
     if (next>>16) out.push_back(movk(17,next));
     out.push_back(str(17,32));
-    if (r.invalidates_flags) { out.push_back(movz(17,0)); out.push_back(str(17,40)); }
+    if (r.invalidates_flags) {
+        out.push_back(0xD53B4211u); // MRS X17, NZCV
+        out.push_back(str(17,44));
+        out.push_back(movz(17,1));
+        out.push_back(str(17,40)); // flags_valid = 1 (NZCV snapshot)
+    }
     out.push_back(0xD65F03C0u); // RET
     r.guest_end=next; r.ok=true; return r;
 }
