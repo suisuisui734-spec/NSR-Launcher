@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(nsr_native_recompiler LANGUAGES CXX)
-add_library(nsr_recompiler STATIC src/recompiler.cpp src/guest_memory.cpp src/effective_address.cpp src/memory_ops.cpp)
+add_library(nsr_recompiler STATIC src/recompiler.cpp src/guest_memory.cpp src/effective_address.cpp src/memory_ops.cpp src/instruction_dispatcher.cpp)
 set_target_properties(nsr_recompiler PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(nsr_recompiler PUBLIC include)
 target_compile_features(nsr_recompiler PUBLIC cxx_std_17)

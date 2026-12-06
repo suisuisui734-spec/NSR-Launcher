@@ -112,6 +112,26 @@ int main(){try{
  flowCtx.eip=0xC000;flowCtx.gpr[4]=0x2000;
  check(!nsr::native::execute_control_flow32(callRel.data(),callRel.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed CALL is transactional");
  check(!nsr::native::execute_control_flow32(ret.data(),ret.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed RET is transactional");
-std::cout<<"14/14 test groups passed\\n";return 0;
+
+ nsr::native::X86Context32 dispatchCtx{};dispatchCtx.eip=0xD000;dispatchCtx.gpr[4]=0x10F0;dispatchCtx.gpr[0]=0xCAFEBABE;
+ const std::array<uint8_t,1> dispatchPush{0x50};
+ check(nsr::native::execute_instruction32(dispatchPush.data(),dispatchPush.size(),dispatchCtx,opMemory,&me),"dispatcher PUSH");
+ check(dispatchCtx.eip==0xD001&&dispatchCtx.gpr[4]==0x10EC,"dispatcher PUSH state");
+ const std::array<uint8_t,1> dispatchPop{0x5B};
+ check(nsr::native::execute_instruction32(dispatchPop.data(),dispatchPop.size(),dispatchCtx,opMemory,&me),"dispatcher POP");
+ check(dispatchCtx.gpr[3]==0xCAFEBABE&&dispatchCtx.gpr[4]==0x10F0,"dispatcher POP state");
+ const std::array<uint8_t,2> dispatchStore{0x89,0x08};
+ check(nsr::native::execute_instruction32(dispatchStore.data(),dispatchStore.size(),dispatchCtx,opMemory,&me),"dispatcher MOV memory");
+ const std::array<uint8_t,5> dispatchCall{0xE8,0x04,0,0,0};
+ check(nsr::native::execute_instruction32(dispatchCall.data(),dispatchCall.size(),dispatchCtx,opMemory,&me),"dispatcher CALL");
+ check(dispatchCtx.eip==0xD009&&dispatchCtx.gpr[4]==0x10EC,"dispatcher CALL state");
+ const std::array<uint8_t,1> dispatchRet{0xC3};
+ check(nsr::native::execute_instruction32(dispatchRet.data(),dispatchRet.size(),dispatchCtx,opMemory,&me),"dispatcher RET");
+ check(dispatchCtx.eip==0xD005&&dispatchCtx.gpr[4]==0x10F0,"dispatcher RET state");
+ const std::array<uint8_t,1> dispatchUnsupported{0x90};
+ const uint32_t dispatchEip=dispatchCtx.eip;
+ check(!nsr::native::execute_instruction32(dispatchUnsupported.data(),dispatchUnsupported.size(),dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::UnsupportedOpcode&&dispatchCtx.eip==dispatchEip,"dispatcher rejects unsupported opcode transactionally");
+ check(!nsr::native::execute_instruction32(nullptr,1,dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::InvalidArgument,"dispatcher rejects null input");
+\n std::cout<<"15/15 test groups passed\\n";return 0;
  
 }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
