@@ -75,7 +75,7 @@ int main(){try{
  check(nsr::native::execute_mov_memory32(load.data(),load.size(),ctx,opMemory,&me),"execute MOV EDX,[EAX]");
  check(ctx.gpr[2]==0xAABBCCDD&&ctx.eip==0x7102,"load updates register and EIP");
  const std::array<uint8_t,2> badMem{0x8B,0x18};
- ctx.eip=0x7200;const uint32_t oldEbx=ctx.gpr[3];
+ ctx.eip=0x7200;ctx.gpr[0]=0x2000;const uint32_t oldEbx=ctx.gpr[3];
  check(!nsr::native::execute_mov_memory32(badMem.data(),badMem.size(),ctx,opMemory,&me)&&ctx.eip==0x7200&&ctx.gpr[3]==oldEbx,"failed load is transactional");
 std::cout<<"12/12 test groups passed\\n";return 0;
  
