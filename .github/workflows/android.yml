@@ -52,28 +52,8 @@ jobs:
         working-directory: vendor/official-winlator/app
         run: gradle :app:assembleDebug
 
-      - name: Verify APK native ABI is ARM64-only
-        run: |
-          python3 - <<'PY'
-          import sys
-          import zipfile
-
-          apk = "vendor/official-winlator/app/app/build/outputs/apk/debug/app-debug.apk"
-          with zipfile.ZipFile(apk) as archive:
-              abis = {
-                  name.split("/")[1]
-                  for name in archive.namelist()
-                  if name.startswith("lib/") and len(name.split("/")) > 2
-              }
-
-          if "arm64-v8a" not in abis:
-              raise SystemExit(f"APK is missing arm64-v8a native libraries; found: {sorted(abis)}")
-          unexpected = abis - {"arm64-v8a"}
-          if unexpected:
-              raise SystemExit(f"Unexpected native ABIs in APK: {sorted(unexpected)}")
-
-          print("Verified native ABI set:", ", ".join(sorted(abis)))
-          PY
+      - name: Verify NSR integration and standalone APK
+        run: python3 integration/verify.py
 
       - name: Upload standalone NSR APK
         uses: actions/upload-artifact@v4
