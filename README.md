@@ -26,7 +26,8 @@ The root-level Kotlin/Compose folder scanner is an early prototype and is not pa
 - The user can select a game folder through Android's Storage Access Framework and persist the read permission.
 - For folders under shared internal storage (primary volume), the app validates the native path and maps it as an additional drive in a selected Winlator container. It does not copy the game files.
 - The user can open the mapped folder in the existing in-process Winlator file manager.
-- **Not complete:** automatic executable detection, dedicated NSR launch action, SD-card/non-primary SAF mapping, and a dedicated controller profile are not implemented. Folder mapping does not automatically launch the game.
+- The launcher detects the main `NSUNSR.exe` file in the selected game folder and starts it through Winlator's existing internal `XServerDisplayActivity` flow.
+- **Not complete:** SD-card/non-primary SAF mapping, a dedicated controller profile, and real-device launch validation. The current source integration does not prove the game boots successfully on the target phone.
 
 ## Build
 
