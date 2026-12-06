@@ -2,6 +2,7 @@
 #include "nsr/guest_memory.h"
 #include "nsr/effective_address.h"
 #include "nsr/memory_ops.h"
+#include "nsr/instruction_dispatcher.h"
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -132,6 +133,7 @@ int main(){try{
  const uint32_t dispatchEip=dispatchCtx.eip;
  check(!nsr::native::execute_instruction32(dispatchUnsupported.data(),dispatchUnsupported.size(),dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::UnsupportedOpcode&&dispatchCtx.eip==dispatchEip,"dispatcher rejects unsupported opcode transactionally");
  check(!nsr::native::execute_instruction32(nullptr,1,dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::InvalidArgument,"dispatcher rejects null input");
-\n std::cout<<"15/15 test groups passed\\n";return 0;
+
+ std::cout<<"15/15 test groups passed\n";return 0;
  
 }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
