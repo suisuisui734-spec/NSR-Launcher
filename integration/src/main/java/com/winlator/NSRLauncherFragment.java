@@ -561,7 +561,13 @@ public final class NSRLauncherFragment extends Fragment {
             intent.putExtra("exec_path", executablePath);
             intent.putExtra("nsr_controls_profile_id", "9001");
             launchInProgress = true;
-            startActivity(intent);
+            try {
+                startActivity(intent);
+            }
+            catch (RuntimeException exception) {
+                launchInProgress = false;
+                showMessage("Sesi game tidak dapat dimulai: " + exception.getClass().getSimpleName());
+            }
         }
         catch (IOException exception) {
             showMessage("Lokasi executable game tidak dapat divalidasi.");
