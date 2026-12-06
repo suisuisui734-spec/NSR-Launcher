@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
     private var selectedFolder by mutableStateOf<Uri?>(null)
     private var executableCandidates by mutableStateOf<List<GameExecutable>>(emptyList())
     private var selectedExecutable by mutableStateOf<GameExecutable?>(null)
-    private var statusMessage by mutableStateOf("Pilih folder instalasi game untuk memulai pemeriksaan.")
+    private var statusMessage by mutableStateOf("Native backend: ${NativeBackend.version()} — pilih folder instalasi game.")
     private var scanJob: Job? = null
 
     private val folderPicker = registerForActivityResult(

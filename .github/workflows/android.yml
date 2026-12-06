@@ -1,60 +1,48 @@
-name: NSR Winlator Android CI
+name: NSR Native ARM64 CI
 on:
   push:
-    branches: [ main ]
+    branches: [ native-arm64 ]
   pull_request:
-    branches: [ main ]
+    branches: [ native-arm64 ]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  build:
+  host-tests:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout NSR integration and Official Winlator sources
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Verify pinned Official Winlator source
+      - uses: actions/checkout@v4
+      - name: Configure native core
+        run: cmake -S native/recompiler -B build/host -DNSR_BUILD_TESTS=ON
+      - name: Build and test native core
         run: |
-          git submodule status --recursive
-          if git submodule status --recursive | grep -Eq '^[+-U]'; then
-            echo "One or more upstream submodules are not at their pinned commits."
-            exit 1
-          fi
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+          cmake --build build/host --parallel
+          ctest --test-dir build/host --output-on-failure
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
-
-      - name: Install pinned Android native toolchains
-        run: sdkmanager "ndk;24.0.8215888" "cmake;3.22.1"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Install Android native toolchains
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.6"
-
-      - name: Apply NSR integration to Official Winlator source
-        run: python3 integration/apply.py
-
-      - name: Build standalone NSR Launcher APK
-        working-directory: vendor/official-winlator/app
+          gradle-version: "8.9"
+      - name: Build standalone ARM64 APK
         run: gradle :app:assembleDebug
-
-      - name: Upload standalone NSR APK
-        uses: actions/upload-artifact@v4
+      - name: Verify ARM64 native library is packaged
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libnsr_native.so'
+      - uses: actions/upload-artifact@v4
         with:
-          name: nsr-launcher-debug
-          path: vendor/official-winlator/app/app/build/outputs/apk/debug/app-debug.apk
+          name: nsr-native-arm64-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

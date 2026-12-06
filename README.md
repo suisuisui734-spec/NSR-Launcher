@@ -1,51 +1,49 @@
-# NSR Launcher
+# NSR Native ARM64
 
-A standalone Android APK built by integrating a Naruto Shippuden: Ultimate Ninja Storm Revolution launcher screen directly into the Official Winlator Android host application.
+Standalone Android application research project for a native ARM64 porting path for Naruto Shippuden: Ultimate Ninja Storm Revolution.
 
-**Architecture rule:** one application and one process. This is not a wrapper around a separately installed Winlator APK. The Official Winlator source is the base; its existing container, Wine, Box64, graphics, audio, X server, and input subsystems are reused.
+## Architecture direction
 
-## Target and constraints
+This branch is the native ARM64 track. It does not use Winlator, Wine, Box64, or a Windows compatibility container. The APK builds an Android ARM64 JNI library containing the first x86-32-to-AArch64 recompiler backend slice.
 
-- Android ARM64.
-- MediaTek/Mali device is the validation target; compatibility and performance are not guaranteed until tested on-device.
-- Touchscreen and physical gamepad use Winlator's existing input stack.
-- The user supplies their own installed PC game. No game binaries or copyrighted game assets are included.
-- Optional runtime payloads should remain separate from the APK where the upstream installation model supports it.
-
-## Source of truth
-
-The pinned upstream is Official Winlator: `brunodev85/winlator`, with its Android app source in the nested `app` submodule. Exact parent and nested submodule commits are recorded in [docs/UPSTREAM_BASELINE.md](docs/UPSTREAM_BASELINE.md).
-
-The root-level Kotlin/Compose folder scanner is an early prototype and is not packaged. The `integration/` directory contains the source overlay and deterministic patch script applied to the pinned upstream Android app during CI.
+The game has no source code available in this project. A native port therefore requires binary analysis, instruction translation/recompilation, reconstruction of required platform APIs, and replacement graphics/audio/input backends. There is no claim that the current prototype can boot the game.
 
 ## Current implementation
 
-- CI recursively checks out and verifies the pinned Official Winlator source.
-- CI applies the integration overlay and builds one standalone APK from the upstream Android app.
-- The NSR-specific screen is the default screen inside the existing MainActivity.
-- The user selects the installed game folder through Android's Storage Access Framework.
-- For supported shared internal-storage folders (primary volume), the launcher validates the native path and maps it as an additional drive in a selected Winlator container without copying game files.
-- The launcher detects `NSUNSR.exe` in the selected folder root and passes its validated path to the existing in-process `XServerDisplayActivity`.
-- A bundled generic Xbox-style touch-control profile is installed into Winlator's own profile store and selected when launching from the NSR screen. Its actual layout and game-specific behavior still require device testing.
-- Existing physical gamepad handling is provided by Winlator's upstream input stack and remains unverified with this game.
-- Non-primary SAF providers and SD-card mapping are intentionally rejected rather than mapped to guessed filesystem paths.
+- Android launcher prototype with Storage Access Framework game-folder selection.
+- Android NDK/CMake integration restricted to arm64-v8a.
+- C++17 AArch64 code generator for a conservative x86-32 straight-line instruction subset.
+- JNI entry point reports the loaded native backend version.
+- Host CI tests the encoder and Android CI builds the standalone APK and verifies that libnsr_native.so is packaged.
 
-## Latest build
+## Recompiler subset
 
-GitHub Actions [run #42](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47640473386) completed successfully for commit `5cdd788978a26953313734018ed17c4fb143d98c`.
+Supported: NOP, MOV r32,imm32, register-only MOV, ADD, SUB, XOR. Memory operands, branches, calls, stack operations, RET, flags semantics, x87, SSE, and unknown instructions are rejected. Arithmetic marks EFLAGS invalid; the backend does not yet implement a complete guest execution model.
 
-Artifact: `nsr-launcher-debug` — 156,665,053 bytes (about 149.4 MiB). SHA-256: `1e65fe924d0963a6af8b355681afd46ac38d2d53aa1a47d05a9d5adf58df6571`.
+## Build
 
-This is a debug APK, not a signed release build. Successful compilation does not prove that the game boots or performs acceptably on a physical device.
+Host tests:
+
+```sh
+cmake -S native/recompiler -B build/host -DNSR_BUILD_TESTS=ON
+cmake --build build/host --parallel
+ctest --test-dir build/host --output-on-failure
+```
+
+Android APK:
+
+```sh
+gradle :app:assembleDebug
+```
 
 ## Next engineering gates
 
-1. Audit APK packaging and the integration/launch flow.
-2. Test installation, folder permission, drive mapping, executable detection, and game launch on physical Android hardware.
-3. Add diagnostics and tune the virtual controls after observing actual behavior.
-4. Measure graphics/runtime behavior on the target MediaTek/Mali device before making performance claims.
-5. Complete release signing and license/dependency review before distribution.
+1. Complete x86 decoding and precise EFLAGS semantics.
+2. Add guest memory, stack, and calling-convention support.
+3. Build basic-block/control-flow handling and a dispatcher.
+4. Add a safe executable code cache and instruction-cache synchronization.
+5. Reconstruct the required Windows API surface.
+6. Implement Direct3D 9, audio, and input compatibility on Android/Mali.
+7. Test incrementally on ARM64 hardware before attempting the full game.
 
-## Licensing
-
-Preserve all upstream copyright and license notices. The upstream baseline and inspected license notes are documented in [docs/UPSTREAM_BASELINE.md](docs/UPSTREAM_BASELINE.md). Bundled dependencies and runtime payloads require a complete distribution audit.
+The user supplies their own game files. This repository does not include game binaries or copyrighted assets.

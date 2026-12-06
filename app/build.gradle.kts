@@ -6,12 +6,20 @@ plugins {
 android {
     namespace = "com.suisuisui.nsrlauncher"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
     defaultConfig {
         applicationId = "com.suisuisui.nsrlauncher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0-native"
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++17"
+                arguments += "-DNSR_BUILD_TESTS=OFF"
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -19,6 +27,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    externalNativeBuild {
+        cmake {
+            path = file("../native/recompiler/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
