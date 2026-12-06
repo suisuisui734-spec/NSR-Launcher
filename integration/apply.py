@@ -46,4 +46,89 @@ if '<string name="nsr_launcher">NSR Launcher</string>' not in strings:
     strings = strings.replace(anchor, '    <string name="app_name">NSR Launcher</string>\n    <string name="nsr_launcher">NSR Launcher</string>', 1)
 STRINGS.write_text(strings, encoding="utf-8")
 
+# Install the NSR gamepad layout into Winlator's own profile system.
+PROFILE_SOURCE = Path(__file__).parent / "assets/inputcontrols/profiles/controls-5.icp"
+PROFILE_TARGET = APP / "assets/inputcontrols/profiles/controls-5.icp"
+PROFILE_TARGET.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(PROFILE_SOURCE, PROFILE_TARGET)
+
+INPUT_MANAGER = JAVA_DIR / "inputcontrols/InputControlsManager.java"
+XSERVER_DISPLAY = JAVA_DIR / "XServerDisplayActivity.java"
+
+manager = INPUT_MANAGER.read_text(encoding="utf-8")
+method_start = "    private void copyAssetProfilesIfNeeded() {"
+method_end = "    public void loadProfiles(boolean ignoreTemplates) {"
+start = manager.find(method_start)
+end = manager.find(method_end, start)
+if start < 0 or end < 0:
+    raise SystemExit("InputControlsManager profile-copy anchor changed; refusing to patch.")
+replacement = """    private void copyAssetProfilesIfNeeded() {
+        File profilesDir = InputControlsManager.getProfilesDir(context);
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
+        int newVersion = AppUtils.getVersionCode(context);
+        int oldVersion = preferences.getInt("inputcontrols_app_version", 0);
+        boolean updateExistingProfiles = oldVersion != newVersion;
+
+        try {
+            AssetManager assetManager = context.getAssets();
+            String[] assetFiles = assetManager.list("inputcontrols/profiles");
+            if (assetFiles == null) return;
+
+            File[] existingFiles = profilesDir.listFiles();
+            for (String assetFile : assetFiles) {
+                String assetPath = "inputcontrols/profiles/" + assetFile;
+                ControlsProfile originProfile = loadProfile(context, assetManager.open(assetPath));
+                if (originProfile == null) continue;
+
+                File targetFile = new File(profilesDir, assetFile);
+                boolean matchingProfileFound = false;
+                if (existingFiles != null) {
+                    for (File existingFile : existingFiles) {
+                        if (!existingFile.isFile()) continue;
+                        ControlsProfile existingProfile = loadProfile(context, existingFile);
+                        if (existingProfile != null
+                                && originProfile.id == existingProfile.id
+                                && originProfile.getName().equals(existingProfile.getName())) {
+                            targetFile = existingFile;
+                            matchingProfileFound = true;
+                            break;
+                        }
+                    }
+                }
+
+                // New bundled profiles are installed even when the user already has profiles.
+                // Existing profiles are only refreshed when the app version changes.
+                if (!matchingProfileFound || updateExistingProfiles) {
+                    FileUtils.copy(context, assetPath, targetFile);
+                }
+            }
+            preferences.edit().putInt("inputcontrols_app_version", newVersion).apply();
+        }
+        catch (IOException ignored) {
+            // Keep existing user profiles intact if an optional bundled profile cannot be copied.
+        }
+    }
+
+"""
+manager = manager.slice(0,start)+replacement+manager.slice(end);
+INPUT_MANAGER.write_text(manager,encoding="utf-8");
+
+const xserver=XSERVER_DISPLAY.read_text(encoding="utf-8");
+const debugAnchor="        if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));";
+if(!xserver.includes(debugAnchor)) throw new Error("XServerDisplayActivity setupUI anchor missing");
+const autoProfile = `        String nsrControlsProfileId = getIntent().getStringExtra("nsr_controls_profile_id");
+        if (nsrControlsProfileId != null && !nsrControlsProfileId.isEmpty()) {
+            try {
+                ControlsProfile nsrProfile = inputControlsManager.getProfile(Integer.parseInt(nsrControlsProfileId));
+                if (nsrProfile != null) showInputControls(nsrProfile);
+            }
+            catch (NumberFormatException ignored) {
+                // Ignore malformed optional NSR profile identifiers and keep Winlator defaults.
+            }
+        }
+
+`;
+const patched=xserver.replace(debugAnchor,autoProfile+debugAnchor);
+XSERVER_DISPLAY.writeText(patched,encoding="utf-8");
+
 print("Applied NSR in-process launcher screen to the pinned Official Winlator app.")
