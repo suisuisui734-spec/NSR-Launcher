@@ -22,10 +22,11 @@ The root-level Kotlin/Compose folder scanner is an early prototype and is not pa
 
 - CI recursively checks out and verifies the pinned Official Winlator source.
 - CI applies `integration/apply.py` to the upstream Android app, then builds that app's single APK.
-- The NSR-specific start screen is the default screen and is registered in the existing navigation drawer.
-- The user can select an existing game folder through Android's Storage Access Framework. The URI and persistable permission are saved by the app.
-- The screen exposes existing Winlator container and shortcut screens without installing or launching another app.
-- **Not complete:** the SAF URI is not yet bridged into a Wine-visible drive; automatic executable detection, NSR launch coordination, and dedicated controller profile are not implemented. Folder selection alone does not mean the game is launch-ready.
+- The NSR-specific start screen is the default screen inside the existing MainActivity navigation.
+- The user can select a game folder through Android's Storage Access Framework and persist the read permission.
+- For folders under shared internal storage (primary volume), the app validates the native path and maps it as an additional drive in a selected Winlator container. It does not copy the game files.
+- The user can open the mapped folder in the existing in-process Winlator file manager.
+- **Not complete:** automatic executable detection, dedicated NSR launch action, SD-card/non-primary SAF mapping, and a dedicated controller profile are not implemented. Folder mapping does not automatically launch the game.
 
 ## Build
 
@@ -35,7 +36,7 @@ The artifact is a debug APK. It is not a signed release build.
 
 ## Next engineering gates
 
-1. Implement a safe SAF-to-Wine filesystem bridge; never pass a `content://` URI as a POSIX path.
+1. Verify the primary-volume drive mapping on physical Android hardware and improve support for non-primary storage safely.
 2. Detect and validate the game's executable inside the accessible game directory.
 3. Bind the selected executable to a chosen container and launch through verified in-process Winlator APIs.
 4. Add an NSR-specific touchscreen/gamepad profile and persistent settings.
