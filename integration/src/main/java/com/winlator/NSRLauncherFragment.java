@@ -22,6 +22,7 @@ import androidx.fragment.app.Fragment;
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.container.Drive;
+import com.winlator.xenvironment.RootFS;
 
 import java.io.File;
 import java.io.IOException;
@@ -158,6 +159,11 @@ public final class NSRLauncherFragment extends Fragment {
             return;
         }
 
+        if (!RootFS.find(requireContext()).isValid()) {
+            showMessage("Winlator belum selesai menyiapkan system files. Tunggu proses instalasi selesai, lalu coba lagi.");
+            return;
+        }
+
         ArrayList<Container> containers = new ContainerManager(requireContext()).getContainers();
         if (containers.isEmpty()) {
             showMessage("Belum ada container. Buat container Winlator terlebih dahulu, lalu hubungkan folder game.");
@@ -254,8 +260,33 @@ public final class NSRLauncherFragment extends Fragment {
 
         try {
             File folder = resolvePrimaryStorageTree(treeUri);
+            ContainerManager manager = new ContainerManager(requireContext());
+            Container container = manager.getContainerById(containerId);
+            if (container == null) {
+                preferences().edit().remove(KEY_CONTAINER_ID).remove(KEY_DRIVE_LETTER).apply();
+                updateConnectionStatus();
+                showMessage("Container yang dipilih sudah tidak ada. Hubungkan kembali folder ke container yang tersedia.");
+                return;
+            }
+
+            String expectedPath = folder.getCanonicalPath();
+            boolean driveExists = false;
+            for (Drive drive : container.drivesIterator()) {
+                if (drive.letter.equalsIgnoreCase(driveLetter)
+                        && new File(drive.path).getCanonicalPath().equals(expectedPath)) {
+                    driveExists = true;
+                    break;
+                }
+            }
+            if (!driveExists) {
+                preferences().edit().remove(KEY_CONTAINER_ID).remove(KEY_DRIVE_LETTER).apply();
+                updateConnectionStatus();
+                showMessage("Pemetaan drive tidak ditemukan pada container. Hubungkan kembali folder game.");
+                return;
+            }
+
             ((MainActivity) requireActivity()).showFragment(
-                    new ContainerFileManagerFragment(containerId, folder.getCanonicalPath()));
+                    new ContainerFileManagerFragment(containerId, expectedPath));
         }
         catch (IOException | IllegalArgumentException exception) {
             showMessage(exception.getMessage() != null ? exception.getMessage() : "Folder game tidak dapat dibuka.");
