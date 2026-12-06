@@ -2,14 +2,14 @@
 
 A standalone Android APK built by integrating a Naruto Shippuden: Ultimate Ninja Storm Revolution launcher screen directly into the Official Winlator Android host application.
 
-**Architecture rule:** this is one application and one process. It is not a wrapper around a separately installed Winlator APK. The Official Winlator source is the backend/base and its existing container, Wine, Box64, graphics, audio, X server, and input subsystems are reused.
+**Architecture rule:** one application and one process. This is not a wrapper around a separately installed Winlator APK. The Official Winlator source is the base; its existing container, Wine, Box64, graphics, audio, X server, and input subsystems are reused.
 
-## Target
+## Target and constraints
 
 - Android ARM64.
-- MediaTek/Mali device validation target; compatibility and performance are not guaranteed until tested on-device.
-- Touchscreen and gamepad support through Winlator's existing input stack.
-- User supplies their own installed PC game; no game binaries or copyrighted game assets are included.
+- MediaTek/Mali device is the validation target; compatibility and performance are not guaranteed until tested on-device.
+- Touchscreen and physical gamepad use Winlator's existing input stack.
+- The user supplies their own installed PC game. No game binaries or copyrighted game assets are included.
 - Optional runtime payloads should remain separate from the APK where the upstream installation model supports it.
 
 ## Source of truth
@@ -21,28 +21,30 @@ The root-level Kotlin/Compose folder scanner is an early prototype and is not pa
 ## Current implementation
 
 - CI recursively checks out and verifies the pinned Official Winlator source.
-- CI applies `integration/apply.py` to the upstream Android app, then builds that app's single APK.
-- The NSR-specific start screen is the default screen inside the existing MainActivity navigation.
-- The user can select a game folder through Android's Storage Access Framework and persist the read permission.
-- For folders under shared internal storage (primary volume), the app validates the native path and maps it as an additional drive in a selected Winlator container. It does not copy the game files.
-- The user can open the mapped folder in the existing in-process Winlator file manager. The launcher detects `NSUNSR.exe` at the selected folder root and passes it to Winlator's existing internal `XServerDisplayActivity` launch flow.
-- The launcher detects the main `NSUNSR.exe` file in the selected game folder and starts it through Winlator's existing internal `XServerDisplayActivity` flow.
-- **Not complete:** SD-card/non-primary SAF mapping, a dedicated controller profile, and real-device launch validation. The launch handoff compiles, but the current build does not prove the game boots successfully on the target phone.
+- CI applies the integration overlay and builds one standalone APK from the upstream Android app.
+- The NSR-specific screen is the default screen inside the existing MainActivity.
+- The user selects the installed game folder through Android's Storage Access Framework.
+- For supported shared internal-storage folders (primary volume), the launcher validates the native path and maps it as an additional drive in a selected Winlator container without copying game files.
+- The launcher detects `NSUNSR.exe` in the selected folder root and passes its validated path to the existing in-process `XServerDisplayActivity`.
+- A bundled generic Xbox-style touch-control profile is installed into Winlator's own profile store and selected when launching from the NSR screen. Its actual layout and game-specific behavior still require device testing.
+- Existing physical gamepad handling is provided by Winlator's upstream input stack and remains unverified with this game.
+- Non-primary SAF providers and SD-card mapping are intentionally rejected rather than mapped to guessed filesystem paths.
 
-## Build
+## Latest build
 
-The latest standalone APK build succeeded in [GitHub Actions run #31](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47638739105). The `nsr-launcher-debug` artifact is 156,664,066 bytes (SHA-256 `c74cc9a6cee82ad6976b04877d5f95313df789c4b8a8d6b1a23a10de668192e1`). It is a debug APK, not a signed release build.
+GitHub Actions [run #42](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47640473386) completed successfully for commit `5cdd788978a26953313734018ed17c4fb143d98c`.
 
-GitHub Actions checks the pinned submodules, installs JDK 17, Android NDK 24.0.8215888 and CMake 3.22.1, applies the integration overlay, then runs `gradle :app:assembleDebug` from `vendor/official-winlator/app` using Gradle 8.6.
+Artifact: `nsr-launcher-debug` — 156,665,053 bytes (about 149.4 MiB). SHA-256: `1e65fe924d0963a6af8b355681afd46ac38d2d53aa1a47d05a9d5adf58df6571`.
 
-The artifact is a debug APK. It is not a signed release build.
+This is a debug APK, not a signed release build. Successful compilation does not prove that the game boots or performs acceptably on a physical device.
 
 ## Next engineering gates
 
-1. Verify the primary-volume drive mapping on physical Android hardware and improve support for non-primary storage safely.
-2. Verify the executable launch handoff on physical Android hardware.
-3. Add an NSR-specific touchscreen/gamepad profile and persistent settings.
-4. Add tests, diagnostics, and real-device validation before claiming compatibility or performance.
+1. Audit APK packaging and the integration/launch flow.
+2. Test installation, folder permission, drive mapping, executable detection, and game launch on physical Android hardware.
+3. Add diagnostics and tune the virtual controls after observing actual behavior.
+4. Measure graphics/runtime behavior on the target MediaTek/Mali device before making performance claims.
+5. Complete release signing and license/dependency review before distribution.
 
 ## Licensing
 
