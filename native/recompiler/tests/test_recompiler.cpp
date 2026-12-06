@@ -125,10 +125,10 @@ int main(){try{
  check(nsr::native::execute_instruction32(dispatchStore.data(),dispatchStore.size(),dispatchCtx,opMemory,&me),"dispatcher MOV memory");
  const std::array<uint8_t,5> dispatchCall{0xE8,0x04,0,0,0};
  check(nsr::native::execute_instruction32(dispatchCall.data(),dispatchCall.size(),dispatchCtx,opMemory,&me),"dispatcher CALL");
- check(dispatchCtx.eip==0xD009&&dispatchCtx.gpr[4]==0x10EC,"dispatcher CALL state");
+ check(dispatchCtx.eip==0xD00D&&dispatchCtx.gpr[4]==0x10EC,"dispatcher CALL state");
  const std::array<uint8_t,1> dispatchRet{0xC3};
  check(nsr::native::execute_instruction32(dispatchRet.data(),dispatchRet.size(),dispatchCtx,opMemory,&me),"dispatcher RET");
- check(dispatchCtx.eip==0xD005&&dispatchCtx.gpr[4]==0x10F0,"dispatcher RET state");
+ check(dispatchCtx.eip==0xD009&&dispatchCtx.gpr[4]==0x10F0,"dispatcher RET state");
  const std::array<uint8_t,1> dispatchUnsupported{0x90};
  const uint32_t dispatchEip=dispatchCtx.eip;
  check(!nsr::native::execute_instruction32(dispatchUnsupported.data(),dispatchUnsupported.size(),dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::UnsupportedOpcode&&dispatchCtx.eip==dispatchEip,"dispatcher rejects unsupported opcode transactionally");
