@@ -5,9 +5,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -16,22 +16,35 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
-import java.util.List;
+import com.winlator.container.Container;
+import com.winlator.container.ContainerManager;
+import com.winlator.container.Drive;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 public final class NSRLauncherFragment extends Fragment {
     private static final int REQUEST_GAME_FOLDER = 731;
     private static final String PREFS_NAME = "nsr_launcher";
     private static final String KEY_GAME_TREE_URI = "game_tree_uri";
-
+    private static final String KEY_CONTAINER_ID = "container_id";
+    private static final String KEY_DRIVE_LETTER = "drive_letter";
     private TextView folderStatus;
+    private TextView connectionStatus;
+    private Button browseButton;
 
     @Nullable
     @Override
-    public View onCreateView(@NonNull android.view.LayoutInflater inflater,
-                             @Nullable ViewGroup container,
-                             @Nullable Bundle savedInstanceState) {
+    public android.view.View onCreateView(@NonNull android.view.LayoutInflater inflater,
+                                          @Nullable ViewGroup container,
+                                          @Nullable Bundle savedInstanceState) {
         int horizontalPadding = dp(20);
         LinearLayout content = new LinearLayout(requireContext());
         content.setOrientation(LinearLayout.VERTICAL);
@@ -44,14 +57,14 @@ public final class NSRLauncherFragment extends Fragment {
         content.addView(heading, matchWrap());
 
         TextView description = new TextView(requireContext());
-        description.setText("Launcher khusus untuk game PC milikmu. Pilih folder instalasi, lalu siapkan container Winlator yang akan menjalankan game.");
+        description.setText("Launcher khusus untuk game PC milikmu. Pilih folder instalasi, hubungkan ke container, lalu buka folder game dari pengelola file Winlator.");
         description.setTextSize(14);
         description.setPadding(0, dp(12), 0, dp(20));
         content.addView(description, matchWrap());
 
         folderStatus = new TextView(requireContext());
         folderStatus.setTextSize(14);
-        folderStatus.setPadding(0, 0, 0, dp(16));
+        folderStatus.setPadding(0, 0, 0, dp(12));
         content.addView(folderStatus, matchWrap());
         updateFolderStatus();
 
@@ -59,6 +72,22 @@ public final class NSRLauncherFragment extends Fragment {
         chooseFolder.setText("Pilih folder game");
         chooseFolder.setOnClickListener(view -> openFolderPicker());
         content.addView(chooseFolder, matchWrap());
+
+        Button connectFolder = new Button(requireContext());
+        connectFolder.setText("Hubungkan folder ke container");
+        connectFolder.setOnClickListener(view -> chooseContainerForFolder());
+        content.addView(connectFolder, matchWrap());
+
+        connectionStatus = new TextView(requireContext());
+        connectionStatus.setTextSize(14);
+        connectionStatus.setPadding(0, dp(12), 0, dp(8));
+        content.addView(connectionStatus, matchWrap());
+
+        browseButton = new Button(requireContext());
+        browseButton.setText("Buka folder game di container");
+        browseButton.setOnClickListener(view -> openGameFolderInContainer());
+        content.addView(browseButton, matchWrap());
+        updateConnectionStatus();
 
         Button containers = new Button(requireContext());
         containers.setText("Kelola container");
@@ -73,7 +102,7 @@ public final class NSRLauncherFragment extends Fragment {
         content.addView(shortcuts, matchWrap());
 
         TextView notice = new TextView(requireContext());
-        notice.setText("Status integrasi: pemilihan folder sudah tersedia dan URI disimpan dengan izin akses persisten. Penghubung folder Android ke drive/container Wine serta peluncuran otomatis NSR masih dalam tahap implementasi; pemilihan folder belum berarti game siap dijalankan.");
+        notice.setText("Folder dipetakan sebagai drive tambahan tanpa menyalin file game. Pemetaan langsung saat ini hanya mendukung penyimpanan internal bersama Android (primary volume). Kartu SD dan penyedia dokumen lain belum didukung. Peluncuran otomatis NSR masih dalam tahap berikutnya.");
         notice.setTextSize(12);
         notice.setPadding(0, dp(20), 0, 0);
         content.addView(notice, matchWrap());
@@ -95,66 +124,201 @@ public final class NSRLauncherFragment extends Fragment {
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQUEST_GAME_FOLDER || resultCode != Activity.RESULT_OK
-                || data == null || data.getData() == null) {
-            return;
-        }
+                || data == null || data.getData() == null) return;
 
         Uri treeUri = data.getData();
         int grantedFlags = data.getFlags()
                 & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         try {
-            requireContext().getContentResolver()
-                    .takePersistableUriPermission(treeUri, grantedFlags);
-            requireContext().getSharedPreferences(PREFS_NAME, 0).edit()
-                    .putString(KEY_GAME_TREE_URI, treeUri.toString())
-                    .apply();
+            requireContext().getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
+            preferences().edit().putString(KEY_GAME_TREE_URI, treeUri.toString())
+                    .remove(KEY_CONTAINER_ID).remove(KEY_DRIVE_LETTER).apply();
             updateFolderStatus();
+            updateConnectionStatus();
         }
         catch (SecurityException exception) {
-            if (folderStatus != null) {
-                folderStatus.setText("Izin folder tidak dapat disimpan. Silakan pilih folder lagi.");
-            }
+            if (folderStatus != null) folderStatus.setText("Izin folder tidak dapat disimpan. Silakan pilih folder lagi.");
         }
+    }
+
+    private void chooseContainerForFolder() {
+        Uri treeUri = getSavedTreeUri();
+        if (treeUri == null) {
+            showMessage("Pilih folder game terlebih dahulu.");
+            return;
+        }
+
+        final File gameDirectory;
+        try {
+            gameDirectory = resolvePrimaryStorageTree(treeUri);
+        }
+        catch (IOException | IllegalArgumentException exception) {
+            showMessage(exception.getMessage() != null ? exception.getMessage()
+                    : "Folder tidak dapat dipetakan ke filesystem Android.");
+            return;
+        }
+
+        ArrayList<Container> containers = new ContainerManager(requireContext()).getContainers();
+        if (containers.isEmpty()) {
+            showMessage("Belum ada container. Buat container Winlator terlebih dahulu, lalu hubungkan folder game.");
+            return;
+        }
+
+        String[] names = new String[containers.size()];
+        for (int i = 0; i < containers.size(); i++) names[i] = containers.get(i).getName();
+        new AlertDialog.Builder(requireContext()).setTitle("Pilih container")
+                .setItems(names, (dialog, which) -> connectFolderToContainer(containers.get(which), gameDirectory))
+                .setNegativeButton("Batal", null).show();
+    }
+
+    private void connectFolderToContainer(Container container, File gameDirectory) {
+        try {
+            String targetPath = gameDirectory.getCanonicalPath();
+            Set<String> usedLetters = new HashSet<>();
+            String existingLetter = null;
+            int driveCount = 0;
+
+            for (Drive drive : container.drivesIterator()) {
+                driveCount++;
+                usedLetters.add(drive.letter.toUpperCase(Locale.ROOT));
+                if (new File(drive.path).getCanonicalPath().equals(targetPath)) {
+                    existingLetter = drive.letter.toUpperCase(Locale.ROOT);
+                }
+            }
+
+            String driveLetter = existingLetter;
+            if (driveLetter == null) {
+                if (driveCount >= Container.MAX_DRIVE_LETTERS) {
+                    showMessage("Container sudah mencapai batas jumlah drive. Hapus drive yang tidak digunakan melalui pengaturan container.");
+                    return;
+                }
+                for (char candidate = 'F'; candidate <= 'Z'; candidate++) {
+                    String letter = String.valueOf(candidate);
+                    if (!usedLetters.contains(letter)) {
+                        driveLetter = letter;
+                        break;
+                    }
+                }
+                if (driveLetter == null) {
+                    showMessage("Tidak ada huruf drive yang tersedia.");
+                    return;
+                }
+                container.setDrives(container.getDrives() + driveLetter + ":" + targetPath);
+                container.saveData();
+            }
+
+            preferences().edit().putInt(KEY_CONTAINER_ID, container.id)
+                    .putString(KEY_DRIVE_LETTER, driveLetter).apply();
+            updateConnectionStatus();
+            showMessage("Folder game terhubung sebagai drive " + driveLetter + ": pada container " + container.getName() + ". File tidak disalin. Buka folder game untuk memeriksa isinya.");
+        }
+        catch (IOException exception) {
+            showMessage("Tidak dapat memvalidasi lokasi folder game.");
+        }
+    }
+
+    private File resolvePrimaryStorageTree(Uri treeUri) throws IOException {
+        if (!DocumentsContract.isTreeUri(treeUri)
+                || !"com.android.externalstorage.documents".equals(treeUri.getAuthority())) {
+            throw new IllegalArgumentException("Penyedia folder ini belum didukung. Pilih folder dari penyimpanan internal bersama Android.");
+        }
+
+        String documentId = DocumentsContract.getTreeDocumentId(treeUri);
+        int separator = documentId.indexOf(':');
+        if (separator <= 0 || !"primary".equalsIgnoreCase(documentId.substring(0, separator))) {
+            throw new IllegalArgumentException("Pemetaan langsung saat ini hanya mendukung penyimpanan internal bersama (primary), bukan kartu SD.");
+        }
+
+        String relativePath = documentId.substring(separator + 1);
+        File storageRoot = Environment.getExternalStorageDirectory().getCanonicalFile();
+        File selected = new File(storageRoot, relativePath).getCanonicalFile();
+        String rootPath = storageRoot.getPath();
+        String selectedPath = selected.getPath();
+        if (!selectedPath.equals(rootPath) && !selectedPath.startsWith(rootPath + File.separator)) {
+            throw new IllegalArgumentException("Lokasi folder berada di luar penyimpanan internal yang didukung.");
+        }
+        if (!selected.isDirectory() || !selected.canRead()) {
+            throw new IllegalArgumentException("Folder tidak tersedia atau tidak dapat dibaca oleh aplikasi. Periksa izin penyimpanan Android.");
+        }
+        return selected;
+    }
+
+    private void openGameFolderInContainer() {
+        int containerId = preferences().getInt(KEY_CONTAINER_ID, -1);
+        String driveLetter = preferences().getString(KEY_DRIVE_LETTER, null);
+        Uri treeUri = getSavedTreeUri();
+        if (containerId < 0 || driveLetter == null || treeUri == null) {
+            showMessage("Hubungkan folder game ke container terlebih dahulu.");
+            return;
+        }
+
+        try {
+            File folder = resolvePrimaryStorageTree(treeUri);
+            ((MainActivity) requireActivity()).showFragment(
+                    new ContainerFileManagerFragment(containerId, folder.getCanonicalPath()));
+        }
+        catch (IOException | IllegalArgumentException exception) {
+            showMessage(exception.getMessage() != null ? exception.getMessage() : "Folder game tidak dapat dibuka.");
+        }
+    }
+
+    private Uri getSavedTreeUri() {
+        String value = preferences().getString(KEY_GAME_TREE_URI, null);
+        return value == null ? null : Uri.parse(value);
     }
 
     private void updateFolderStatus() {
         if (folderStatus == null) return;
-        SharedPreferences preferences = requireContext().getSharedPreferences(PREFS_NAME, 0);
-        String savedUri = preferences.getString(KEY_GAME_TREE_URI, null);
-        if (savedUri == null) {
+        Uri uri = getSavedTreeUri();
+        if (uri == null) {
             folderStatus.setText("Folder game: belum dipilih");
             return;
         }
 
-        Uri uri = Uri.parse(savedUri);
-        List<android.content.UriPermission> permissions = requireContext()
-                .getContentResolver().getPersistedUriPermissions();
-        boolean hasPermission = false;
-        for (android.content.UriPermission permission : permissions) {
+        boolean hasReadPermission = false;
+        for (android.content.UriPermission permission : requireContext()
+                .getContentResolver().getPersistedUriPermissions()) {
             if (uri.equals(permission.getUri()) && permission.isReadPermission()) {
-                hasPermission = true;
+                hasReadPermission = true;
                 break;
             }
         }
-
-        if (!hasPermission) {
+        if (!hasReadPermission) {
             folderStatus.setText("Folder game tersimpan, tetapi izinnya tidak aktif. Pilih ulang folder game.");
             return;
         }
 
-        String displayName = uri.toString();
+        String displayName = "Folder dipilih";
         try {
-            if (DocumentsContract.isTreeUri(uri)) {
-                String documentId = DocumentsContract.getTreeDocumentId(uri);
-                int separator = documentId.lastIndexOf(':');
-                displayName = separator >= 0 ? documentId.substring(separator + 1) : documentId;
-                if (displayName.isEmpty()) displayName = "Penyimpanan";
-            }
+            String documentId = DocumentsContract.getTreeDocumentId(uri);
+            int separator = documentId.lastIndexOf(':');
+            displayName = separator >= 0 ? documentId.substring(separator + 1) : documentId;
+            if (displayName.isEmpty()) displayName = "Penyimpanan internal";
         }
         catch (IllegalArgumentException ignored) {
-            // Keep the persisted URI as a safe fallback label.
+            // Keep the generic folder label for non-standard providers.
         }
-        folderStatus.setText("Folder game dipilih: " + displayName);
+        folderStatus.setText("Folder game: " + displayName);
+    }
+
+    private void updateConnectionStatus() {
+        if (connectionStatus == null || browseButton == null) return;
+        int containerId = preferences().getInt(KEY_CONTAINER_ID, -1);
+        String driveLetter = preferences().getString(KEY_DRIVE_LETTER, null);
+        boolean connected = containerId >= 0 && driveLetter != null;
+        connectionStatus.setText(connected
+                ? "Drive game: " + driveLetter + ": — Container #" + containerId
+                : "Drive game: belum dihubungkan ke container");
+        browseButton.setEnabled(connected);
+    }
+
+    private SharedPreferences preferences() {
+        return requireContext().getSharedPreferences(PREFS_NAME, 0);
+    }
+
+    private void showMessage(String message) {
+        if (isAdded()) new AlertDialog.Builder(requireContext()).setMessage(message)
+                .setPositiveButton("OK", null).show();
     }
 
     private int dp(int value) {
@@ -162,8 +326,7 @@ public final class NSRLauncherFragment extends Fragment {
     }
 
     private LinearLayout.LayoutParams matchWrap() {
-        return new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 }
