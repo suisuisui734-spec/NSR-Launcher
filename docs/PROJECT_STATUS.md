@@ -16,13 +16,13 @@ Android launcher for a user-installed copy of Naruto Shippuden: Ultimate Ninja S
 - Restoration of the selected folder when permission remains valid.
 - Bounded recursive EXE discovery on an IO dispatcher.
 - Candidate EXE selection and persistence.
-- GitHub Actions debug APK build.
+- Pinned Official Winlator parent source attached at `vendor/official-winlator`.
+- GitHub Actions debug APK build for the current standalone prototype.
 
 ## Current build status
-- Latest source commit: `03bc45036528a0e7f0191c9992b4fc2d4e6388de`.
-- Latest Android CI run: [run 6](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47636205409).
-- CI result: successful debug APK build and artifact upload.
-- This confirms compilation only; it does not confirm Winlator integration, game launch, graphics compatibility, controller behavior, or device stability.
+- Last verified successful build: [CI run 6](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47636205409), before the latest documentation and submodule commits.
+- Latest source changes are being checked by [CI run 9](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47636487730).
+- A successful compile confirms only the current standalone prototype; it does not confirm Winlator integration, game launch, graphics compatibility, controller behavior, or device stability.
 
 ## Backend integration findings
 - Official Winlator's container state is private to its application sandbox.
@@ -31,7 +31,7 @@ Android launcher for a user-installed copy of Naruto Shippuden: Ultimate Ninja S
 - NSR will be integrated into the Official Winlator host app, reusing its existing container, shortcut, Wine/Box64, X server, and input subsystems. No guessed external Intent API will be used.
 
 ## Upstream baseline
-The exact upstream parent and submodule commit IDs, verified Android build facts, integration decision, and license notes are recorded in [UPSTREAM_BASELINE.md](UPSTREAM_BASELINE.md). These revisions must remain pinned for reproducible integration.
+The exact pinned upstream parent and nested submodule commit IDs, verified Android build facts, integration strategy, and license notes are recorded in [UPSTREAM_BASELINE.md](UPSTREAM_BASELINE.md). The parent source is pinned as a Git submodule at `vendor/official-winlator`; its nested submodules must be initialized recursively.
 
 ## Not implemented yet
 - Merged Official Winlator host application.
@@ -42,7 +42,7 @@ The exact upstream parent and submodule commit IDs, verified Android build facts
 - Real-device compatibility testing.
 
 ## Engineering gates
-1. Import the pinned Official Winlator source and preserve its submodule revisions.
+1. Initialize the pinned Official Winlator source and nested submodules in CI.
 2. Migrate the NSR UI into the host app without duplicate package/application identifiers.
 3. Implement the in-process launch flow using verified upstream classes.
 4. Add automated tests and build the merged application in CI.
