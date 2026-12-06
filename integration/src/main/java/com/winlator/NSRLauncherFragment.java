@@ -40,6 +40,9 @@ public final class NSRLauncherFragment extends Fragment {
     private TextView folderStatus;
     private TextView connectionStatus;
     private Button browseButton;
+    private Button launchButton;
+    private TextView executableStatus;
+    private File detectedExecutable;
 
     @Nullable
     @Override
@@ -88,6 +91,16 @@ public final class NSRLauncherFragment extends Fragment {
         browseButton.setText("Buka folder game di container");
         browseButton.setOnClickListener(view -> openGameFolderInContainer());
         content.addView(browseButton, matchWrap());
+
+        executableStatus = new TextView(requireContext());
+        executableStatus.setTextSize(14);
+        executableStatus.setPadding(0, dp(12), 0, dp(8));
+        content.addView(executableStatus, matchWrap());
+
+        launchButton = new Button(requireContext());
+        launchButton.setText("Jalankan Naruto Storm Revolution");
+        launchButton.setOnClickListener(view -> launchGame());
+        content.addView(launchButton, matchWrap());
         updateConnectionStatus();
 
         Button containers = new Button(requireContext());
@@ -341,6 +354,102 @@ public final class NSRLauncherFragment extends Fragment {
                 ? "Drive game: " + driveLetter + ": — Container #" + containerId
                 : "Drive game: belum dihubungkan ke container");
         browseButton.setEnabled(connected);
+        refreshGameExecutable();
+    }
+
+    private void refreshGameExecutable() {
+        detectedExecutable = null;
+        if (executableStatus == null || launchButton == null) return;
+
+        Uri treeUri = getSavedTreeUri();
+        if (treeUri == null) {
+            executableStatus.setText("Executable: pilih folder game terlebih dahulu.");
+            launchButton.setEnabled(false);
+            return;
+        }
+
+        try {
+            File gameDirectory = resolvePrimaryStorageTree(treeUri);
+            File[] entries = gameDirectory.listFiles();
+            if (entries != null) {
+                for (File entry : entries) {
+                    if (entry.isFile() && entry.getName().equalsIgnoreCase("NSUNSR.exe")
+                            && entry.canRead() && entry.length() > 0) {
+                        detectedExecutable = entry;
+                        break;
+                    }
+                }
+            }
+
+            if (detectedExecutable != null) {
+                executableStatus.setText("Executable ditemukan: " + detectedExecutable.getName());
+            }
+            else {
+                executableStatus.setText("NSUNSR.exe belum ditemukan di folder yang dipilih. Pilih folder instalasi utama game.");
+            }
+        }
+        catch (IOException | IllegalArgumentException exception) {
+            executableStatus.setText(exception.getMessage() != null
+                    ? exception.getMessage() : "Folder game belum dapat diperiksa.");
+        }
+
+        boolean connected = preferences().getInt(KEY_CONTAINER_ID, -1) >= 0
+                && preferences().getString(KEY_DRIVE_LETTER, null) != null;
+        launchButton.setEnabled(connected && detectedExecutable != null);
+    }
+
+    private void launchGame() {
+        refreshGameExecutable();
+        if (detectedExecutable == null) {
+            showMessage("NSUNSR.exe tidak ditemukan atau tidak dapat dibaca di folder game yang dipilih.");
+            return;
+        }
+
+        int containerId = preferences().getInt(KEY_CONTAINER_ID, -1);
+        String driveLetter = preferences().getString(KEY_DRIVE_LETTER, null);
+        if (containerId < 0 || driveLetter == null) {
+            showMessage("Hubungkan folder game ke container terlebih dahulu.");
+            return;
+        }
+
+        try {
+            if (!RootFS.find(requireContext()).isValid()) {
+                showMessage("Winlator belum selesai menyiapkan system files.");
+                return;
+            }
+
+            ContainerManager manager = new ContainerManager(requireContext());
+            Container container = manager.getContainerById(containerId);
+            if (container == null) {
+                showMessage("Container yang dipilih sudah tidak ada. Hubungkan kembali folder game.");
+                updateConnectionStatus();
+                return;
+            }
+
+            String executablePath = detectedExecutable.getCanonicalPath();
+            boolean driveExists = false;
+            for (Drive drive : container.drivesIterator()) {
+                if (drive.letter.equalsIgnoreCase(driveLetter)
+                        && executablePath.startsWith(new File(drive.path).getCanonicalPath() + File.separator)) {
+                    driveExists = true;
+                    break;
+                }
+            }
+            if (!driveExists) {
+                showMessage("Drive game tidak lagi terhubung ke container. Hubungkan kembali folder game.");
+                preferences().edit().remove(KEY_CONTAINER_ID).remove(KEY_DRIVE_LETTER).apply();
+                updateConnectionStatus();
+                return;
+            }
+
+            Intent intent = new Intent(requireContext(), XServerDisplayActivity.class);
+            intent.putExtra("container_id", containerId);
+            intent.putExtra("exec_path", executablePath);
+            startActivity(intent);
+        }
+        catch (IOException exception) {
+            showMessage("Lokasi executable game tidak dapat divalidasi.");
+        }
     }
 
     private SharedPreferences preferences() {
