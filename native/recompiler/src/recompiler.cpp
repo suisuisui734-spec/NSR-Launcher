@@ -19,14 +19,14 @@ bool decode(const uint8_t* p,size_t n,size_t at,Decoded& d,std::string& err){
  if(op>=0x70&&op<=0x7F){
   uint8_t rel=0;if(!u8(p,n,at+1,rel)){err="truncated short Jcc";return false;}
   const uint8_t cc=op&15;if(cc==10||cc==11){err="parity Jcc requires x86 PF, not represented by NZCV";return false;}
-  d={2,Op::Jcc,0,0,0,false,cc,static_cast<int8_t>(rel)};return true;
+  d={2,Op::Jcc,0,0,0,false,x86ConditionToA64(cc),static_cast<int8_t>(rel)};return true;
  }
  if(op==0x0F){
   uint8_t second=0;if(!u8(p,n,at+1,second)){err="truncated 0F opcode";return false;}
   if(second<0x80||second>0x8F){err="unsupported 0F opcode";return false;}
   uint32_t raw=0;if(!u32(p,n,at+2,raw)){err="truncated near Jcc";return false;}
   const uint8_t cc=second&15;if(cc==10||cc==11){err="parity Jcc requires x86 PF, not represented by NZCV";return false;}
-  d={6,Op::Jcc,0,0,0,false,cc,static_cast<int32_t>(raw)};return true;
+  d={6,Op::Jcc,0,0,0,false,x86ConditionToA64(cc),static_cast<int32_t>(raw)};return true;
  }
  Op kind;
  switch(op){case 0x89:case 0x8B:kind=Op::MovReg;break;case 0x01:case 0x03:kind=Op::AddReg;break;
@@ -49,6 +49,10 @@ uint32_t ldr(uint32_t t,uint32_t off){return 0xB9400000u|((off/4u)<<10)|(kCtx<<5
 uint32_t str(uint32_t s,uint32_t off){return 0xB9000000u|((off/4u)<<10)|(kCtx<<5)|s;}
 uint32_t branchCond(uint8_t cc,int32_t words){return 0x54000000u|((uint32_t(words)&0x7ffffu)<<5)|cc;}
 uint32_t branch(int32_t words){return 0x14000000u|(uint32_t(words)&0x03ffffffu);}
+uint8_t x86ConditionToA64(uint8_t cc) {
+ static constexpr uint8_t map[16]={6,7,2,3,0,1,9,8,4,5,0,0,11,10,13,12};
+ return map[cc&15u];
+}
 } // namespace
 std::vector<uint8_t> CompileResult::machine_code() const{
  std::vector<uint8_t> out;out.reserve(aarch64_words.size()*4);
