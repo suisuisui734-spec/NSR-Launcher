@@ -48,7 +48,7 @@ STRINGS.write_text(strings, encoding="utf-8")
 
 # Install the NSR gamepad layout into Winlator's own profile system.
 PROFILE_SOURCE = Path(__file__).parent / "assets/inputcontrols/profiles/controls-9001.icp"
-PROFILE_TARGET = APP / "assets/inputcontrols/profiles/controls-5.icp"
+PROFILE_TARGET = APP / "assets/inputcontrols/profiles/controls-9001.icp"
 PROFILE_TARGET.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(PROFILE_SOURCE, PROFILE_TARGET)
 
@@ -62,6 +62,7 @@ start = manager.find(method_start)
 end = manager.find(method_end, start)
 if start < 0 or end < 0:
     raise SystemExit("InputControlsManager profile-copy anchor changed; refusing to patch.")
+
 replacement = """    private void copyAssetProfilesIfNeeded() {
         File profilesDir = InputControlsManager.getProfilesDir(context);
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
@@ -102,8 +103,7 @@ replacement = """    private void copyAssetProfilesIfNeeded() {
                 // Never overwrite a user-created profile that happens to use the reserved ID.
                 if (profileIdConflict && !matchingProfileFound) continue;
 
-                // New bundled profiles are installed even when the user already has profiles.
-                // Existing profiles are only refreshed when the app version changes.
+                // Add new bundled profiles without resetting user-edited profiles.
                 if (!matchingProfileFound || updateExistingProfiles) {
                     FileUtils.copy(context, assetPath, targetFile);
                 }
@@ -111,18 +111,19 @@ replacement = """    private void copyAssetProfilesIfNeeded() {
             preferences.edit().putInt("inputcontrols_app_version", newVersion).apply();
         }
         catch (IOException ignored) {
-            // Keep existing user profiles intact if an optional bundled profile cannot be copied.
+            // Preserve existing profiles if an optional bundled profile cannot be copied.
         }
     }
 
 """
-manager = manager.slice(0,start)+replacement+manager.slice(end);
-INPUT_MANAGER.write_text(manager,encoding="utf-8");
+manager = manager[:start] + replacement + manager[end:]
+INPUT_MANAGER.write_text(manager, encoding="utf-8")
 
-const xserver=XSERVER_DISPLAY.read_text(encoding="utf-8");
-const debugAnchor="        if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));";
-if(!xserver.includes(debugAnchor)) throw new Error("XServerDisplayActivity setupUI anchor missing");
-const autoProfile = `        String nsrControlsProfileId = getIntent().getStringExtra("nsr_controls_profile_id");
+xserver = XSERVER_DISPLAY.read_text(encoding="utf-8")
+debug_anchor = "        if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));"
+if debug_anchor not in xserver:
+    raise SystemExit("XServerDisplayActivity setupUI anchor changed; refusing to patch.")
+auto_profile = """        String nsrControlsProfileId = getIntent().getStringExtra("nsr_controls_profile_id");
         if (nsrControlsProfileId != null && !nsrControlsProfileId.isEmpty()) {
             try {
                 ControlsProfile nsrProfile = inputControlsManager.getProfile(Integer.parseInt(nsrControlsProfileId));
@@ -133,8 +134,9 @@ const autoProfile = `        String nsrControlsProfileId = getIntent().getString
             }
         }
 
-`;
-const patched=xserver.replace(debugAnchor,autoProfile+debugAnchor);
-XSERVER_DISPLAY.writeText(patched,encoding="utf-8");
+"""
+if "nsr_controls_profile_id" not in xserver:
+    xserver = xserver.replace(debug_anchor, auto_profile + debug_anchor, 1)
+XSERVER_DISPLAY.write_text(xserver, encoding="utf-8")
 
-print("Applied NSR in-process launcher screen to the pinned Official Winlator app.")
+print("Applied NSR launcher, bundled controls profile, and launch-time profile selection.")
