@@ -115,7 +115,7 @@ int main(){try{
  check(!nsr::native::execute_control_flow32(ret.data(),ret.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed RET is transactional");
 
  nsr::native::X86Context32 dispatchCtx{};dispatchCtx.eip=0xD000;dispatchCtx.gpr[4]=0x10F0;dispatchCtx.gpr[0]=0x1010;dispatchCtx.gpr[1]=0xCAFEBABE;
- const std::array<uint8_t,1> dispatchPush{0x50};
+ const std::array<uint8_t,1> dispatchPush{0x51};
  check(nsr::native::execute_instruction32(dispatchPush.data(),dispatchPush.size(),dispatchCtx,opMemory,&me),"dispatcher PUSH");
  check(dispatchCtx.eip==0xD001&&dispatchCtx.gpr[4]==0x10EC,"dispatcher PUSH state");
  const std::array<uint8_t,1> dispatchPop{0x5B};
