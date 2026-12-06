@@ -445,6 +445,7 @@ public final class NSRLauncherFragment extends Fragment {
             Intent intent = new Intent(requireContext(), XServerDisplayActivity.class);
             intent.putExtra("container_id", containerId);
             intent.putExtra("exec_path", executablePath);
+            intent.putExtra("nsr_controls_profile_id", "5");
             startActivity(intent);
         }
         catch (IOException exception) {
