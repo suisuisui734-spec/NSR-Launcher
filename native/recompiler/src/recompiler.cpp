@@ -9,7 +9,7 @@ constexpr uint32_t kCtx = 8;       // x8 keeps X86Context32*
 constexpr uint32_t kGprBase = 9;   // w9..w16 map guest GPRs
 
 bool u8(const uint8_t* p, size_t n, size_t at, uint8_t& v) {
-    if (at >= n) return false; v = p[at]; return true;
+    if (at >= n) return false;\n    v = p[at];\n    return true;
 }
 bool u32(const uint8_t* p, size_t n, size_t at, uint32_t& v) {
     if (at > n || n - at < 4) return false;
