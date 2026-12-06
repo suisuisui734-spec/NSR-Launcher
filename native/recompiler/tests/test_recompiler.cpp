@@ -1,6 +1,7 @@
 #include "nsr/recompiler.h"
 #include "nsr/guest_memory.h"
 #include "nsr/effective_address.h"
+#include "nsr/memory_ops.h"
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -35,9 +36,7 @@ int main(){try{
  constexpr std::array<uint8_t,2> memory{0x8B,0},shortImm{0xB8,1};constexpr std::array<uint8_t,1> bad{0xF4};
  check(!compile_block(memory.data(),2,0).ok&&!compile_block(bad.data(),1,0).ok,"unsupported");
  check(!compile_block(shortImm.data(),2,0).ok&&!compile_block(nullptr,1,0).ok,"truncated/null");
- check(!compile_block(mov.data(),mov.size(),0,0).ok,"zero limit");std::cout<<"10/10 test groups passed\n";return 0;
- 
- constexpr uint32_t regs[8]={0x100,0x20,0x30,0x40,0x800,0x500,0x60,0x70};
+ check(!compile_block(mov.data(),mov.size(),0,0).ok,"zero limit"); constexpr uint32_t regs[8]={0x100,0x20,0x30,0x40,0x800,0x500,0x60,0x70};
  nsr::native::EffectiveAddress32 ea{};
  nsr::native::AddressDecodeError ae{};
  const std::array<uint8_t,1> eaxMem{0x00};
@@ -62,4 +61,22 @@ int main(){try{
  check(!nsr::native::decode_effective_address32(truncated.data(),truncated.size(),0,ea,&ae)&&ae==nsr::native::AddressDecodeError::Truncated,"truncated address");
  const std::array<uint8_t,1> registerMode{0xC0};
  check(!nsr::native::decode_effective_address32(registerMode.data(),registerMode.size(),0,ea,&ae)&&ae==nsr::native::AddressDecodeError::RegisterOperand,"register mode rejected");
+
+ nsr::native::GuestMemory32 opMemory(4096);
+ check(opMemory.map(0x1000,256,nsr::native::permission(nsr::native::MemoryPermission::Read)|nsr::native::MemoryPermission::Write),"MOV test map");
+ nsr::native::X86Context32 ctx{};ctx.eip=0x7000;ctx.gpr[0]=0x1010;ctx.gpr[1]=0xAABBCCDD;
+ const std::array<uint8_t,2> store{0x89,0x08};
+ nsr::native::MemoryOpError me{};
+ check(nsr::native::execute_mov_memory32(store.data(),store.size(),ctx,opMemory,&me),"execute MOV [EAX],ECX");
+ check(ctx.eip==0x7002,"store advances EIP");
+ uint32_t loaded=0;check(opMemory.read32(0x1010,loaded)&&loaded==0xAABBCCDD,"store writes guest memory");
+ ctx.eip=0x7100;ctx.gpr[2]=0;
+ const std::array<uint8_t,2> load{0x8B,0x10};
+ check(nsr::native::execute_mov_memory32(load.data(),load.size(),ctx,opMemory,&me),"execute MOV EDX,[EAX]");
+ check(ctx.gpr[2]==0xAABBCCDD&&ctx.eip==0x7102,"load updates register and EIP");
+ const std::array<uint8_t,2> badMem{0x8B,0x18};
+ ctx.eip=0x7200;const uint32_t oldEbx=ctx.gpr[3];
+ check(!nsr::native::execute_mov_memory32(badMem.data(),badMem.size(),ctx,opMemory,&me)&&ctx.eip==0x7200&&ctx.gpr[3]==oldEbx,"failed load is transactional");
+std::cout<<"12/12 test groups passed\\n";return 0;
+ 
 }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
