@@ -1,33 +1,41 @@
 # NSR Launcher
 
-Android launcher foundation for a user-installed PC copy of Naruto Shippuden: Ultimate Ninja Storm Revolution.
+Android launcher for a user-installed PC copy of Naruto Shippuden: Ultimate Ninja Storm Revolution, designed around the Official Winlator backend.
 
 ## Implemented
 
-- Kotlin Android application with Jetpack Compose.
+- Kotlin Android application foundation with Jetpack Compose.
 - Storage Access Framework game-folder picker.
 - Persisted read-only folder permission and restoration after app restart.
 - Bounded recursive EXE discovery (maximum depth 5, 256 directories, 10,000 entries, and 100 EXE candidates).
-- Background folder scanning to keep the UI responsive.
-- Selection and persistence of the preferred EXE candidate.
-- GitHub Actions workflow for a debug APK build.
+- Background folder scanning and preferred EXE selection.
+- GitHub Actions debug APK build.
 
-## Not implemented
+## Current build
 
-- Official Winlator source integration.
-- Container discovery or game launch.
-- Runtime installation and management.
-- Touchscreen/gamepad mapping.
-- Save backup and diagnostics.
+The latest CI run successfully built and uploaded a debug APK:
+[GitHub Actions run 6](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47636205409).
 
-## Backend integration constraint
+A successful compile is not proof of backend integration or successful game execution.
 
-This repository is currently a standalone launcher prototype. Official Winlator's container and launch implementation uses app-private data and internal, non-exported activities. A separate APK must not guess internal Intent contracts or attempt to access another app's private container files.
+## Official Winlator integration
 
-The intended next architecture step is to integrate the NSR launcher UI into a pinned Official Winlator source revision, in the same application process. That integration must preserve upstream container management, shortcut handling, Wine/Box64 setup, and input handling. The upstream revision and submodule commits must be pinned before integration.
+The verified integration direction is to migrate NSR into the Official Winlator host application process. Winlator's container data is app-private and its X server activity is non-exported; a separate APK must not guess an Intent contract or access private data. SAF `content://` URIs must not be treated as native Wine paths.
 
-A Storage Access Framework `content://` URI is not a native filesystem path and must not be passed to Wine as if it were one. A future import/bridge workflow must explicitly check available storage and obtain user consent before copying game data.
+The exact pinned upstream parent/submodule commits, Android build facts, integration strategy, and license notes are documented in [docs/UPSTREAM_BASELINE.md](docs/UPSTREAM_BASELINE.md).
+
+## Not implemented yet
+
+- Merged Official Winlator backend.
+- Container selection and actual game launch.
+- Verified game-file access/import bridge.
+- Touchscreen/gamepad profile integration.
+- Save backup, diagnostics, and real-device testing.
 
 ## Build
 
-GitHub Actions builds the debug APK using JDK 17 and Gradle 8.9.
+GitHub Actions builds the current standalone debug APK using JDK 17 and Gradle 8.9. This current APK is a prototype and does not yet include the Winlator runtime/backend.
+
+## Scope and licensing
+
+This repository does not include game binaries or copyrighted game assets. Upstream license notices must be preserved; all bundled dependencies and runtime payloads require a separate license audit before redistribution.
