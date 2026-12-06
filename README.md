@@ -23,6 +23,8 @@ The root-level Kotlin/Compose folder scanner is an early prototype and is not pa
 - CI recursively checks out and verifies the pinned Official Winlator source.
 - CI applies the integration overlay and builds one standalone APK from the upstream Android app.
 - The NSR-specific screen is the default screen inside the existing MainActivity.
+- On the first configured cold start, the NSR screen validates the persisted SAF read grant, container selection, drive mapping, system files, and `NSUNSR.exe`, then launches the existing XServer/Wine path automatically. First-time setup remains interactive; a failed validation falls back to the launcher screen.
+- A session guard prevents the launcher from starting a second game instance when the XServer activity returns to the foreground.
 - The user selects the installed game folder through Android's Storage Access Framework.
 - For supported shared internal-storage folders (primary volume), the launcher validates the native path and maps it as an additional drive in a selected Winlator container without copying game files.
 - The launcher detects `NSUNSR.exe` in the selected folder root and passes its validated path to the existing in-process `XServerDisplayActivity`.
