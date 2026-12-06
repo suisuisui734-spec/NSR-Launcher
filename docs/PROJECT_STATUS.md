@@ -22,6 +22,7 @@ One standalone Android APK and one application process. NSR-specific screens are
 - User can choose a game folder using SAF and persist the read permission.
 - For folders under Android shared internal storage (primary volume), the app resolves the verified storage path and adds it as an additional drive in a selected Winlator container. No game data is copied.
 - User can open that folder in the selected container's existing Winlator file manager.
+- Launcher detects `NSUNSR.exe` in the selected folder root and passes its validated path to Winlator's existing in-process `XServerDisplayActivity` launch flow.
 - The feature deliberately rejects non-primary providers and SD-card volumes rather than guessing a POSIX path.
 
 ## Not yet implemented
@@ -35,7 +36,9 @@ The game folder mapping is source-integrated but must still be verified on a phy
 
 ## Build status
 
-The first integration build succeeded in GitHub Actions run [47637884503](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47637884503), before the direct game-folder drive-mapping change. The latest change triggers a new CI build; its result must be checked before treating this revision as build-verified.
+The standalone APK build succeeded in GitHub Actions run [47638739105](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47638739105), commit `4db8c9422919e01c7cb6c1fe2c97c0c3b8d16a58`. Artifact `nsr-launcher-debug`: 156,664,066 bytes; SHA-256 `c74cc9a6cee82ad6976b04877d5f95313df789c4b8a8d6b1a23a10de668192e1`. This is a debug APK, not a signed release build.
+
+The launch handoff compiles, but successful game startup, controller behavior, graphics compatibility, and performance remain unverified on physical hardware.
 
 ## Next gates
 
