@@ -25,11 +25,13 @@ The root-level Kotlin/Compose folder scanner is an early prototype and is not pa
 - The NSR-specific start screen is the default screen inside the existing MainActivity navigation.
 - The user can select a game folder through Android's Storage Access Framework and persist the read permission.
 - For folders under shared internal storage (primary volume), the app validates the native path and maps it as an additional drive in a selected Winlator container. It does not copy the game files.
-- The user can open the mapped folder in the existing in-process Winlator file manager.
+- The user can open the mapped folder in the existing in-process Winlator file manager. The launcher detects `NSUNSR.exe` at the selected folder root and passes it to Winlator's existing internal `XServerDisplayActivity` launch flow.
 - The launcher detects the main `NSUNSR.exe` file in the selected game folder and starts it through Winlator's existing internal `XServerDisplayActivity` flow.
-- **Not complete:** SD-card/non-primary SAF mapping, a dedicated controller profile, and real-device launch validation. The current source integration does not prove the game boots successfully on the target phone.
+- **Not complete:** SD-card/non-primary SAF mapping, a dedicated controller profile, and real-device launch validation. The launch handoff compiles, but the current build does not prove the game boots successfully on the target phone.
 
 ## Build
+
+The latest standalone APK build succeeded in [GitHub Actions run #31](https://github.com/suisuisui734-spec/NSR-Launcher/actions/runs/47638739105). The `nsr-launcher-debug` artifact is 156,664,066 bytes (SHA-256 `c74cc9a6cee82ad6976b04877d5f95313df789c4b8a8d6b1a23a10de668192e1`). It is a debug APK, not a signed release build.
 
 GitHub Actions checks the pinned submodules, installs JDK 17, Android NDK 24.0.8215888 and CMake 3.22.1, applies the integration overlay, then runs `gradle :app:assembleDebug` from `vendor/official-winlator/app` using Gradle 8.6.
 
@@ -38,10 +40,9 @@ The artifact is a debug APK. It is not a signed release build.
 ## Next engineering gates
 
 1. Verify the primary-volume drive mapping on physical Android hardware and improve support for non-primary storage safely.
-2. Detect and validate the game's executable inside the accessible game directory.
-3. Bind the selected executable to a chosen container and launch through verified in-process Winlator APIs.
-4. Add an NSR-specific touchscreen/gamepad profile and persistent settings.
-5. Add tests, diagnostics, and real-device validation before claiming compatibility or performance.
+2. Verify the executable launch handoff on physical Android hardware.
+3. Add an NSR-specific touchscreen/gamepad profile and persistent settings.
+4. Add tests, diagnostics, and real-device validation before claiming compatibility or performance.
 
 ## Licensing
 
