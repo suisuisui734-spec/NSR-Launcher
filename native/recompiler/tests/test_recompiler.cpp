@@ -77,6 +77,23 @@ int main(){try{
  const std::array<uint8_t,2> badMem{0x8B,0x18};
  ctx.eip=0x7200;ctx.gpr[0]=0x2000;const uint32_t oldEbx=ctx.gpr[3];
  check(!nsr::native::execute_mov_memory32(badMem.data(),badMem.size(),ctx,opMemory,&me)&&ctx.eip==0x7200&&ctx.gpr[3]==oldEbx,"failed load is transactional");
-std::cout<<"12/12 test groups passed\\n";return 0;
+
+ nsr::native::X86Context32 stackCtx{};stackCtx.eip=0x8000;stackCtx.gpr[4]=0x10F0;stackCtx.gpr[0]=0x12345678;
+ const std::array<uint8_t,1> pushEax{0x50};
+ check(nsr::native::execute_stack_op32(pushEax.data(),pushEax.size(),stackCtx,opMemory,&me),"PUSH EAX");
+ check(stackCtx.gpr[4]==0x10EC&&stackCtx.eip==0x8001,"PUSH updates ESP/EIP");
+ check(opMemory.read32(0x10EC,loaded)&&loaded==0x12345678,"PUSH stores value");
+ const std::array<uint8_t,1> popEbx{0x5B};
+ check(nsr::native::execute_stack_op32(popEbx.data(),popEbx.size(),stackCtx,opMemory,&me),"POP EBX");
+ check(stackCtx.gpr[3]==0x12345678&&stackCtx.gpr[4]==0x10F0,"POP restores register/ESP");
+ const std::array<uint8_t,2> pushNegImm{0x6A,0xF0};
+ check(nsr::native::execute_stack_op32(pushNegImm.data(),pushNegImm.size(),stackCtx,opMemory,&me),"PUSH imm8");
+ check(opMemory.read32(0x10EC,loaded)&&loaded==0xFFFFFFF0u,"PUSH imm8 sign extends");
+ const std::array<uint8_t,1> popEsp{0x5C};
+ check(nsr::native::execute_stack_op32(popEsp.data(),popEsp.size(),stackCtx,opMemory,&me),"POP ESP");
+ check(stackCtx.gpr[4]==0xFFFFFFF0u,"POP ESP architectural destination");
+ const uint32_t espBeforeFault=stackCtx.gpr[4];stackCtx.gpr[4]=0x2000;stackCtx.eip=0x9000;
+ check(!nsr::native::execute_stack_op32(popEbx.data(),popEbx.size(),stackCtx,opMemory,&me)&&stackCtx.gpr[4]==0x2000&&stackCtx.eip==0x9000,"faulting POP is transactional");
+std::cout<<"13/13 test groups passed\\n";return 0;
  
 }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
