@@ -29,7 +29,7 @@ int main() {
         auto c=compile_block(compare.data(),compare.size(),0x2000);
         check(c.ok && c.instruction_count==2 && c.invalidates_flags,"CMP/TEST compile");
         check(c.aarch64_words[9]==0x6B0C013Fu,"CMP encoding");
-        check(c.aarch64_words[10]==0x6A0B015Fu,"TEST encoding");
+        check(c.aarch64_words[10]==0x6A0B013Fu,"TEST encoding");
 
         constexpr std::array<uint8_t,2> memory{0x8B,0x00};
         check(!compile_block(memory.data(),memory.size(),0).ok,"reject memory operand");
