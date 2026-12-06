@@ -1,43 +1,45 @@
-# NSR Winlator
+# NSR Launcher
 
-A single-app modification of Official Winlator dedicated to launching a user-installed PC copy of Naruto Shippuden: Ultimate Ninja Storm Revolution.
+A standalone Android APK built by integrating a Naruto Shippuden: Ultimate Ninja Storm Revolution launcher screen directly into the Official Winlator Android host application.
 
-**Architecture rule:** NSR functionality belongs inside the Official Winlator Android host application and its process. This project is not intended to ship a separate launcher APK that calls another Winlator installation.
+**Architecture rule:** this is one application and one process. It is not a wrapper around a separately installed Winlator APK. The Official Winlator source is the backend/base and its existing container, Wine, Box64, graphics, audio, X server, and input subsystems are reused.
 
 ## Target
 
 - Android ARM64.
-- MediaTek/Mali device validation target.
+- MediaTek/Mali device validation target; compatibility and performance are not guaranteed until tested on-device.
 - Touchscreen and gamepad support through Winlator's existing input stack.
-- User selects an already-installed game; no game binaries or copyrighted game assets are included.
-- Reuse Official Winlator's container, Wine, Box64, graphics, audio, X server, and input subsystems.
-- Keep optional runtime payloads separate from the APK where the upstream installation model supports it.
+- User supplies their own installed PC game; no game binaries or copyrighted game assets are included.
+- Optional runtime payloads should remain separate from the APK where the upstream installation model supports it.
 
 ## Source of truth
 
-The pinned upstream is Official Winlator: `brunodev85/winlator`, with its Android app source in the nested `app` submodule. The exact parent and nested submodule commits are recorded in [docs/UPSTREAM_BASELINE.md](docs/UPSTREAM_BASELINE.md).
+The pinned upstream is Official Winlator: `brunodev85/winlator`, with its Android app source in the nested `app` submodule. Exact parent and nested submodule commits are recorded in [docs/UPSTREAM_BASELINE.md](docs/UPSTREAM_BASELINE.md).
 
-The small root-level Kotlin/Compose app is an early folder-scanning prototype only. It is not the product APK and is not used by the current CI build. Its folder-scanning logic is a reference for migration, not a second app to install.
+The root-level Kotlin/Compose folder scanner is an early prototype and is not packaged. The `integration/` directory contains the source overlay and deterministic patch script applied to the pinned upstream Android app during CI.
 
-## Current implementation state
+## Current implementation
 
-- Official Winlator parent and nested sources are pinned as recursive Git submodules.
-- CI now assembles the Official Winlator Android host project at `vendor/official-winlator/app`, rather than packaging the standalone prototype.
-- NSR-specific in-process screen, game-folder bridge, container selection, and verified launch flow are **not implemented yet**.
-- The current CI artifact is an unmodified upstream host baseline; it must not be described as a completed NSR game launcher.
+- CI recursively checks out and verifies the pinned Official Winlator source.
+- CI applies `integration/apply.py` to the upstream Android app, then builds that app's single APK.
+- The NSR-specific start screen is the default screen and is registered in the existing navigation drawer.
+- The user can select an existing game folder through Android's Storage Access Framework. The URI and persistable permission are saved by the app.
+- The screen exposes existing Winlator container and shortcut screens without installing or launching another app.
+- **Not complete:** the SAF URI is not yet bridged into a Wine-visible drive; automatic executable detection, NSR launch coordination, and dedicated controller profile are not implemented. Folder selection alone does not mean the game is launch-ready.
 
 ## Build
 
-GitHub Actions checks the pinned submodules, installs JDK 17, Android NDK 24.0.8215888 and CMake 3.22.1, then runs `gradle :app:assembleDebug` from `vendor/official-winlator/app` using Gradle 8.6.
+GitHub Actions checks the pinned submodules, installs JDK 17, Android NDK 24.0.8215888 and CMake 3.22.1, applies the integration overlay, then runs `gradle :app:assembleDebug` from `vendor/official-winlator/app` using Gradle 8.6.
 
-## Engineering sequence
+The artifact is a debug APK. It is not a signed release build.
 
-1. Establish a reproducible build of the single Official Winlator host app.
-2. Add NSR-specific UI inside `com.winlator` and the existing MainActivity/navigation flow.
-3. Implement a safe game-folder access/import bridge. A SAF `content://` URI must never be passed directly as a Wine/POSIX path.
-4. Select an existing Winlator container and launch through verified in-process Winlator classes.
-5. Connect touchscreen/gamepad configuration using the upstream input system.
-6. Add tests, diagnostics, and real-device validation before claiming compatibility or performance.
+## Next engineering gates
+
+1. Implement a safe SAF-to-Wine filesystem bridge; never pass a `content://` URI as a POSIX path.
+2. Detect and validate the game's executable inside the accessible game directory.
+3. Bind the selected executable to a chosen container and launch through verified in-process Winlator APIs.
+4. Add an NSR-specific touchscreen/gamepad profile and persistent settings.
+5. Add tests, diagnostics, and real-device validation before claiming compatibility or performance.
 
 ## Licensing
 
