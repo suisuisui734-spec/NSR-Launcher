@@ -1,5 +1,6 @@
 #include "nsr/recompiler.h"
 #include "nsr/guest_memory.h"
+#include "nsr/effective_address.h"
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -35,4 +36,30 @@ int main(){try{
  check(!compile_block(memory.data(),2,0).ok&&!compile_block(bad.data(),1,0).ok,"unsupported");
  check(!compile_block(shortImm.data(),2,0).ok&&!compile_block(nullptr,1,0).ok,"truncated/null");
  check(!compile_block(mov.data(),mov.size(),0,0).ok,"zero limit");std::cout<<"10/10 test groups passed\n";return 0;
- }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
+ 
+ constexpr uint32_t regs[8]={0x100,0x20,0x30,0x40,0x800,0x500,0x60,0x70};
+ nsr::native::EffectiveAddress32 ea{};
+ nsr::native::AddressDecodeError ae{};
+ const std::array<uint8_t,1> eaxMem{0x00};
+ check(nsr::native::decode_effective_address32(eaxMem.data(),eaxMem.size(),0,ea,&ae),"decode [EAX]");
+ check(ea.encoded_size==1&&ea.has_base&&nsr::native::evaluate_effective_address32(ea,regs)==0x100,"evaluate [EAX]");
+ const std::array<uint8_t,2> ebpDisp{0x45,0xF0};
+ check(nsr::native::decode_effective_address32(ebpDisp.data(),ebpDisp.size(),0,ea),"decode EBP disp8");
+ check(nsr::native::evaluate_effective_address32(ea,regs)==0x4F0,"signed disp8");
+ const std::array<uint8_t,2> espSib{0x04,0x24};
+ check(nsr::native::decode_effective_address32(espSib.data(),espSib.size(),0,ea),"decode ESP SIB");
+ check(ea.has_base&&ea.base_register==4&&!ea.has_index&&nsr::native::evaluate_effective_address32(ea,regs)==0x800,"ESP SIB");
+ const std::array<uint8_t,6> scaled{0x04,0x8D,0x10,0,0,0};
+ check(nsr::native::decode_effective_address32(scaled.data(),scaled.size(),0,ea),"decode scaled index");
+ check(ea.has_index&&ea.index_register==1&&ea.scale==4&&!ea.has_base&&nsr::native::evaluate_effective_address32(ea,regs)==0x90,"index-only SIB");
+ const std::array<uint8_t,5> absolute{0x05,0x78,0x56,0x34,0x12};
+ check(nsr::native::decode_effective_address32(absolute.data(),absolute.size(),0,ea),"decode absolute disp32");
+ check(nsr::native::evaluate_effective_address32(ea,regs)==0x12345678,"absolute address");
+ const std::array<uint8_t,5> wrapped{0x80,0xF0,0xFF,0xFF,0xFF};
+ check(nsr::native::decode_effective_address32(wrapped.data(),wrapped.size(),0,ea),"decode disp32 wrap");
+ check(nsr::native::evaluate_effective_address32(ea,regs)==0xF0,"32-bit address wrap");
+ const std::array<uint8_t,1> truncated{0x05};
+ check(!nsr::native::decode_effective_address32(truncated.data(),truncated.size(),0,ea,&ae)&&ae==nsr::native::AddressDecodeError::Truncated,"truncated address");
+ const std::array<uint8_t,1> registerMode{0xC0};
+ check(!nsr::native::decode_effective_address32(registerMode.data(),registerMode.size(),0,ea,&ae)&&ae==nsr::native::AddressDecodeError::RegisterOperand,"register mode rejected");
+}catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
