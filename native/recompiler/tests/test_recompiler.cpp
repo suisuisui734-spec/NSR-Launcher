@@ -63,7 +63,7 @@ int main(){try{
  check(!nsr::native::decode_effective_address32(registerMode.data(),registerMode.size(),0,ea,&ae)&&ae==nsr::native::AddressDecodeError::RegisterOperand,"register mode rejected");
 
  nsr::native::GuestMemory32 opMemory(4096);
- check(opMemory.map(0x1000,256,nsr::native::permission(nsr::native::MemoryPermission::Read)|nsr::native::MemoryPermission::Write),"MOV test map");
+ check(opMemory.map(0x1000,256,uint8_t(nsr::native::permission(nsr::native::MemoryPermission::Read)|nsr::native::permission(nsr::native::MemoryPermission::Write))),"MOV test map");
  nsr::native::X86Context32 ctx{};ctx.eip=0x7000;ctx.gpr[0]=0x1010;ctx.gpr[1]=0xAABBCCDD;
  const std::array<uint8_t,2> store{0x89,0x08};
  nsr::native::MemoryOpError me{};
