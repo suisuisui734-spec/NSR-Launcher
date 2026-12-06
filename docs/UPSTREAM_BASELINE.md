@@ -1,6 +1,6 @@
 # Official Winlator upstream baseline
 
-This document records a reproducible upstream snapshot for the NSR Launcher integration work. Do not replace these references with moving `main` branches during an integration build.
+This document records the reproducible upstream source snapshot used by NSR Launcher. The parent repository is now attached to this repository as a Git submodule at `vendor/official-winlator`.
 
 ## Selected upstream snapshot
 
@@ -8,6 +8,7 @@ This document records a reproducible upstream snapshot for the NSR Launcher inte
 - Parent commit: `30aafbdb9eea47b92669201621e03cd2cf04540d`
 - Parent commit date: 2026-11-02
 - Parent tree: `30b8c9541fc53b2ac5b8de3e110a70083f8fc6cc`
+- NSR submodule path: `vendor/official-winlator`
 
 The parent tree records these Git submodule commits:
 
@@ -17,7 +18,7 @@ The parent tree records these Git submodule commits:
 | `vortek` | https://github.com/brunodev85/vortek | `b1730c5def9b575672e671aee11d79ae7adc63d1` |
 | `gladio` | https://github.com/brunodev85/gladio | `116c0d14dedbea3bd057f98f1db138bb1efe225e` |
 
-The submodule commit IDs above are taken from the parent commit's Git tree (mode `160000`). The `.gitmodules` file names the repositories and tracks their `main` branches, but the parent tree—not the branch names—is the reproducible source snapshot.
+These IDs come from the parent commit's Git tree (mode `160000`). The upstream `.gitmodules` file names the repositories and tracks their `main` branches, but the parent tree—not branch names—is the reproducible source snapshot. The nested submodules must be initialized recursively when building or inspecting the complete upstream source.
 
 ## Verified Android integration facts
 
@@ -36,7 +37,7 @@ Therefore NSR must not launch Winlator through a guessed external Intent, assume
 
 Use the Official Winlator application as the host process and add NSR as an in-process launcher screen/module. Reuse the existing container manager, shortcut representation, guest program launcher, Wine/Box64 setup, X server lifecycle, and input configuration. Do not reimplement those subsystems in a second APK.
 
-The current NSR standalone `app/` module must be migrated into a non-conflicting module/package in the upstream app tree before adding the upstream `app` submodule. Do not place a Git submodule on top of the existing app directory.
+The upstream source is attached at `vendor/official-winlator`; the current NSR standalone `app/` module is deliberately kept separate. Do not place a Git submodule on top of the existing app directory. The next migration must reconcile the standalone Gradle project with the upstream app module and preserve upstream native build configuration.
 
 For game files selected through SAF, design an explicit access strategy:
 1. Keep the persisted read grant and validate it when the app resumes.
@@ -50,7 +51,7 @@ The LICENSE files inspected in the parent Winlator repository and the pinned app
 
 ## Next engineering gates
 
-- Import the exact pinned parent/submodule snapshot.
+- Initialize the exact pinned parent and nested submodule snapshot in CI.
 - Preserve a clean upstream-to-NSR patch boundary.
 - Move NSR UI/domain code into the host app without duplicate application IDs or manifests.
 - Add a typed in-process launch coordinator that accepts a validated game selection and selected container.
