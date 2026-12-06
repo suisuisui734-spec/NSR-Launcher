@@ -388,10 +388,10 @@ public final class NSRLauncherFragment extends Fragment {
         }
         catch (RuntimeException exception) {
             report.append("System files: pemeriksaan gagal (")
-                    .append(exception.getClass().getSimpleName()).append(")\\n");
+                    .append(exception.getClass().getSimpleName()).append(")\n");
         }
         if (report.length() == 0) {
-            report.append("System files: ").append(rootFsReady ? "siap" : "belum siap").append('\\n');
+            report.append("System files: ").append(rootFsReady ? "siap" : "belum siap").append('\n');
         }
 
         int containerId = preferences().getInt(KEY_CONTAINER_ID, -1);
@@ -403,7 +403,7 @@ public final class NSRLauncherFragment extends Fragment {
                 Container container = new ContainerManager(requireContext()).getContainerById(containerId);
                 containerReady = container != null;
                 report.append("Container: ").append(containerReady
-                        ? container.getName() + " (#" + containerId + ")" : "tidak ditemukan").append('\\n');
+                        ? container.getName() + " (#" + containerId + ")" : "tidak ditemukan").append('\n');
 
                 Uri treeUri = getSavedTreeUri();
                 if (containerReady && treeUri != null && driveLetter != null) {
@@ -419,32 +419,32 @@ public final class NSRLauncherFragment extends Fragment {
             }
             catch (IOException | RuntimeException exception) {
                 report.append("Pemetaan drive: pemeriksaan gagal (")
-                        .append(exception.getClass().getSimpleName()).append(")\\n");
+                        .append(exception.getClass().getSimpleName()).append(")\n");
             }
         }
         else {
-            report.append("Container: belum dipilih\\n");
+            report.append("Container: belum dipilih\n");
         }
 
         if (containerId >= 0 && driveLetter != null) {
             report.append("Drive game: ").append(driveReady
-                    ? driveLetter + ": terhubung" : driveLetter + ": tidak valid").append('\\n');
+                    ? driveLetter + ": terhubung" : driveLetter + ": tidak valid").append('\n');
         }
         else {
-            report.append("Drive game: belum dikonfigurasi\\n");
+            report.append("Drive game: belum dikonfigurasi\n");
         }
 
         boolean executableReady = detectedExecutable != null
                 && detectedExecutable.isFile() && detectedExecutable.canRead()
                 && detectedExecutable.length() > 0;
-        report.append("NSUNSR.exe: ").append(executableReady ? "ditemukan" : "belum valid").append('\\n');
+        report.append("NSUNSR.exe: ").append(executableReady ? "ditemukan" : "belum valid").append('\n');
         report.append("Profil kontrol: ID 9001 (Xbox-style touch) — ")
-                .append("akan diminta saat sesi NSR dimulai").append('\\n');
+                .append("akan diminta saat sesi NSR dimulai").append('\n');
 
         boolean ready = rootFsReady && containerReady && driveReady && executableReady;
         report.append("Status konfigurasi: ").append(ready
                 ? "lolos pemeriksaan awal" : "perlu tindakan sebelum menjalankan");
-        report.append("\\nCatatan: pemeriksaan ini tidak menguji boot game atau input controller.");
+        report.append("\nCatatan: pemeriksaan ini tidak menguji boot game atau input controller.");
         diagnosticsStatus.setText(report.toString());
         if (launchButton != null) launchButton.setEnabled(ready);
     }
