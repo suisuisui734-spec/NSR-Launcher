@@ -1,30 +1,19 @@
 #include "nsr/instruction_dispatcher.h"
-
+#include "nsr/instruction_decoder.h"
 namespace nsr::native {
-
-bool execute_instruction32(const uint8_t* instruction, size_t length,
-                           X86Context32& context, GuestMemory32& memory,
-                           MemoryOpError* error) noexcept {
-    if (error) *error = MemoryOpError::None;
-    if (!instruction || length == 0) {
-        if (error) *error = MemoryOpError::InvalidArgument;
-        return false;
-    }
-
-    const uint8_t opcode = instruction[0];
-    if (opcode == 0x8B || opcode == 0x89) {
-        return execute_mov_memory32(instruction, length, context, memory, error);
-    }
-    if ((opcode >= 0x50 && opcode <= 0x5F) ||
-        opcode == 0x68 || opcode == 0x6A) {
-        return execute_stack_op32(instruction, length, context, memory, error);
-    }
-    if (opcode == 0xE8 || opcode == 0xC2 || opcode == 0xC3) {
-        return execute_control_flow32(instruction, length, context, memory, error);
-    }
-
-    if (error) *error = MemoryOpError::UnsupportedOpcode;
-    return false;
+bool execute_instruction32(const uint8_t* instruction,size_t length,X86Context32& context,GuestMemory32& memory,MemoryOpError* error) noexcept {
+ if(error)*error=MemoryOpError::None;
+ if(!instruction||length==0){if(error)*error=MemoryOpError::InvalidArgument;return false;}
+ DecodedInstruction32 decoded{};InstructionDecodeError32 de{};
+ if(!decode_instruction32(instruction,length,decoded,&de)){
+  if(error)*error=de==InstructionDecodeError32::InvalidArgument?MemoryOpError::InvalidArgument:de==InstructionDecodeError32::UnsupportedOpcode?MemoryOpError::UnsupportedOpcode:MemoryOpError::InvalidAddressEncoding;
+  return false;
+ }
+ switch(decoded.kind){
+  case InstructionKind32::MovMemory:return execute_mov_memory32(instruction,decoded.length,context,memory,error);
+  case InstructionKind32::Stack:return execute_stack_op32(instruction,decoded.length,context,memory,error);
+  case InstructionKind32::ControlFlow:return execute_control_flow32(instruction,decoded.length,context,memory,error);
+ }
+ if(error)*error=MemoryOpError::UnsupportedOpcode;return false;
 }
-
 } // namespace nsr::native

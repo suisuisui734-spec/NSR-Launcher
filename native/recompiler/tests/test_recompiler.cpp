@@ -3,6 +3,7 @@
 #include "nsr/effective_address.h"
 #include "nsr/memory_ops.h"
 #include "nsr/instruction_dispatcher.h"
+#include "nsr/instruction_decoder.h"
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -134,6 +135,23 @@ int main(){try{
  check(!nsr::native::execute_instruction32(dispatchUnsupported.data(),dispatchUnsupported.size(),dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::UnsupportedOpcode&&dispatchCtx.eip==dispatchEip,"dispatcher rejects unsupported opcode transactionally");
  check(!nsr::native::execute_instruction32(nullptr,1,dispatchCtx,opMemory,&me)&&me==nsr::native::MemoryOpError::InvalidArgument,"dispatcher rejects null input");
 
- std::cout<<"15/15 test groups passed\n";return 0;
+
+ nsr::native::DecodedInstruction32 decoded{};
+ nsr::native::InstructionDecodeError32 de{};
+ const std::array<uint8_t,2> decodeMov{0x8B,0x00};
+ check(nsr::native::decode_instruction32(decodeMov.data(),decodeMov.size(),decoded,&de)&&decoded.kind==nsr::native::InstructionKind32::MovMemory&&decoded.length==2,"decode MOV memory length");
+ const std::array<uint8_t,3> decodeSib{0x8B,0x04,0x24};
+ check(nsr::native::decode_instruction32(decodeSib.data(),decodeSib.size(),decoded,&de)&&decoded.length==3,"decode SIB length");
+ const std::array<uint8_t,1> decodeTruncated{0xE8};
+ check(!nsr::native::decode_instruction32(decodeTruncated.data(),decodeTruncated.size(),decoded,&de)&&de==nsr::native::InstructionDecodeError32::Truncated,"decode truncated CALL");
+ const std::array<uint8_t,2> decodeDispTruncated{0x8B,0x05};
+ check(!nsr::native::decode_instruction32(decodeDispTruncated.data(),decodeDispTruncated.size(),decoded,&de)&&de==nsr::native::InstructionDecodeError32::Truncated,"decode truncated displacement");
+ const std::array<uint8_t,2> decodePrefix{0x66,0x90};
+ check(!nsr::native::decode_instruction32(decodePrefix.data(),decodePrefix.size(),decoded,&de)&&de==nsr::native::InstructionDecodeError32::UnsupportedOpcode,"reject unsupported prefix");
+ const std::array<uint8_t,6> decodeTrailing{0xE8,4,0,0,0,0x90};
+ check(nsr::native::decode_instruction32(decodeTrailing.data(),decodeTrailing.size(),decoded,&de)&&decoded.length==5,"decoder bounds instruction length");
+ const uint32_t beforeDecodeFailure=dispatchCtx.eip;
+ check(!nsr::native::execute_instruction32(decodeTruncated.data(),decodeTruncated.size(),dispatchCtx,opMemory,&me)&&dispatchCtx.eip==beforeDecodeFailure,"dispatcher truncated decode transactional");
+\n std::cout<<"16/16 test groups passed\n";return 0;
  
 }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
