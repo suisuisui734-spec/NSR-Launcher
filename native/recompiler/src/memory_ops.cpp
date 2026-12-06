@@ -114,4 +114,53 @@ bool execute_stack_op32(const uint8_t* instruction, size_t length,
     context.eip += uint32_t(size);
     return true;
 }
+
+bool execute_control_flow32(const uint8_t* instruction, size_t length,
+                            X86Context32& context, GuestMemory32& memory,
+                            MemoryOpError* error) noexcept {
+    set_error(error, MemoryOpError::None);
+    if (!instruction || length == 0) {
+        set_error(error, MemoryOpError::InvalidArgument);
+        return false;
+    }
+    const uint8_t opcode = instruction[0];
+    if (opcode == 0xE8) {
+        if (length < 5) {
+            set_error(error, MemoryOpError::InvalidArgument);
+            return false;
+        }
+        const uint32_t return_eip = context.eip + 5u;
+        const uint32_t target = return_eip +
+            static_cast<uint32_t>(static_cast<int32_t>(read_le32(instruction + 1)));
+        const uint32_t new_esp = context.gpr[4] - 4u;
+        if (!memory.write32(new_esp, return_eip)) {
+            set_error(error, MemoryOpError::MemoryAccessFailed);
+            return false;
+        }
+        context.gpr[4] = new_esp;
+        context.eip = target;
+        return true;
+    }
+    if (opcode == 0xC3 || opcode == 0xC2) {
+        uint32_t extra = 0;
+        if (opcode == 0xC2) {
+            if (length < 3) {
+                set_error(error, MemoryOpError::InvalidArgument);
+                return false;
+            }
+            extra = uint32_t(instruction[1]) | (uint32_t(instruction[2]) << 8);
+        }
+        uint32_t target = 0;
+        const uint32_t old_esp = context.gpr[4];
+        if (!memory.read32(old_esp, target)) {
+            set_error(error, MemoryOpError::MemoryAccessFailed);
+            return false;
+        }
+        context.gpr[4] = old_esp + 4u + extra;
+        context.eip = target;
+        return true;
+    }
+    set_error(error, MemoryOpError::UnsupportedOpcode);
+    return false;
+}
 } // namespace nsr::native

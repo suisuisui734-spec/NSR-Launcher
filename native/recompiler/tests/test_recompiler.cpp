@@ -92,8 +92,26 @@ int main(){try{
  const std::array<uint8_t,1> popEsp{0x5C};
  check(nsr::native::execute_stack_op32(popEsp.data(),popEsp.size(),stackCtx,opMemory,&me),"POP ESP");
  check(stackCtx.gpr[4]==0xFFFFFFF0u,"POP ESP architectural destination");
- const uint32_t espBeforeFault=stackCtx.gpr[4];stackCtx.gpr[4]=0x2000;stackCtx.eip=0x9000;
+ stackCtx.gpr[4]=0x2000;stackCtx.eip=0x9000;
  check(!nsr::native::execute_stack_op32(popEbx.data(),popEbx.size(),stackCtx,opMemory,&me)&&stackCtx.gpr[4]==0x2000&&stackCtx.eip==0x9000,"faulting POP is transactional");
-std::cout<<"13/13 test groups passed\\n";return 0;
+
+ nsr::native::X86Context32 flowCtx{};flowCtx.eip=0xA000;flowCtx.gpr[4]=0x10F0;
+ const std::array<uint8_t,5> callRel{0xE8,0x10,0,0,0};
+ check(nsr::native::execute_control_flow32(callRel.data(),callRel.size(),flowCtx,opMemory,&me),"CALL rel32");
+ check(flowCtx.eip==0xA015&&flowCtx.gpr[4]==0x10EC,"CALL target and stack");
+ check(opMemory.read32(0x10EC,loaded)&&loaded==0xA005,"CALL pushes return EIP");
+ const std::array<uint8_t,1> ret{0xC3};
+ check(nsr::native::execute_control_flow32(ret.data(),ret.size(),flowCtx,opMemory,&me),"RET");
+ check(flowCtx.eip==0xA005&&flowCtx.gpr[4]==0x10F0,"RET restores EIP/ESP");
+ flowCtx.eip=0xB000;flowCtx.gpr[4]=0x10F0;
+ const std::array<uint8_t,5> callBack{0xE8,0xFB,0xFF,0xFF,0xFF};
+ check(nsr::native::execute_control_flow32(callBack.data(),callBack.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xB000,"CALL negative displacement");
+ const std::array<uint8_t,3> ret8{0xC2,0x08,0x00};
+ check(nsr::native::execute_control_flow32(ret8.data(),ret8.size(),flowCtx,opMemory,&me),"RET imm16");
+ check(flowCtx.eip==0xB005&&flowCtx.gpr[4]==0x10FC,"RET imm16 stack cleanup");
+ flowCtx.eip=0xC000;flowCtx.gpr[4]=0x2000;
+ check(!nsr::native::execute_control_flow32(callRel.data(),callRel.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed CALL is transactional");
+ check(!nsr::native::execute_control_flow32(ret.data(),ret.size(),flowCtx,opMemory,&me)&&flowCtx.eip==0xC000&&flowCtx.gpr[4]==0x2000,"failed RET is transactional");
+std::cout<<"14/14 test groups passed\\n";return 0;
  
 }catch(const std::exception& e){std::cerr<<"TEST FAILURE: "<<e.what()<<'\n';return 1;}}
