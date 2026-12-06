@@ -61,7 +61,7 @@ public final class NSRLauncherFragment extends Fragment {
         content.addView(heading, matchWrap());
 
         TextView description = new TextView(requireContext());
-        description.setText("Launcher khusus untuk game PC milikmu. Pilih folder instalasi, hubungkan ke container, lalu buka folder game dari pengelola file Winlator.");
+        description.setText("Launcher khusus untuk game PC milikmu. Pilih folder instalasi, hubungkan ke container, lalu jalankan NSUNSR.exe melalui sistem Winlator.");
         description.setTextSize(14);
         description.setPadding(0, dp(12), 0, dp(20));
         content.addView(description, matchWrap());
@@ -116,7 +116,7 @@ public final class NSRLauncherFragment extends Fragment {
         content.addView(shortcuts, matchWrap());
 
         TextView notice = new TextView(requireContext());
-        notice.setText("Folder dipetakan sebagai drive tambahan tanpa menyalin file game. Pemetaan langsung saat ini hanya mendukung penyimpanan internal bersama Android (primary volume). Kartu SD dan penyedia dokumen lain belum didukung. Peluncuran otomatis NSR masih dalam tahap berikutnya.");
+        notice.setText("Folder dipetakan sebagai drive tambahan tanpa menyalin file game. Pemetaan langsung saat ini hanya mendukung penyimpanan internal bersama Android (primary volume). Kartu SD dan penyedia dokumen lain belum didukung. Tombol jalankan meneruskan NSUNSR.exe ke alur internal Winlator. Keberhasilan game boot masih perlu diuji pada perangkat Android nyata.");
         notice.setTextSize(12);
         notice.setPadding(0, dp(20), 0, 0);
         content.addView(notice, matchWrap());
