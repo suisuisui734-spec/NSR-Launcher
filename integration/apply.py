@@ -47,7 +47,7 @@ if '<string name="nsr_launcher">NSR Launcher</string>' not in strings:
 STRINGS.write_text(strings, encoding="utf-8")
 
 # Install the NSR gamepad layout into Winlator's own profile system.
-PROFILE_SOURCE = Path(__file__).parent / "assets/inputcontrols/profiles/controls-5.icp"
+PROFILE_SOURCE = Path(__file__).parent / "assets/inputcontrols/profiles/controls-9001.icp"
 PROFILE_TARGET = APP / "assets/inputcontrols/profiles/controls-5.icp"
 PROFILE_TARGET.parent.mkdir(parents=True, exist_ok=True)
 shutil.copy2(PROFILE_SOURCE, PROFILE_TARGET)
@@ -82,19 +82,25 @@ replacement = """    private void copyAssetProfilesIfNeeded() {
 
                 File targetFile = new File(profilesDir, assetFile);
                 boolean matchingProfileFound = false;
+                boolean profileIdConflict = false;
                 if (existingFiles != null) {
                     for (File existingFile : existingFiles) {
                         if (!existingFile.isFile()) continue;
                         ControlsProfile existingProfile = loadProfile(context, existingFile);
-                        if (existingProfile != null
-                                && originProfile.id == existingProfile.id
-                                && originProfile.getName().equals(existingProfile.getName())) {
-                            targetFile = existingFile;
-                            matchingProfileFound = true;
+                        if (existingProfile == null) continue;
+                        if (originProfile.id == existingProfile.id) {
+                            if (originProfile.getName().equals(existingProfile.getName())) {
+                                targetFile = existingFile;
+                                matchingProfileFound = true;
+                            }
+                            else profileIdConflict = true;
                             break;
                         }
                     }
                 }
+
+                // Never overwrite a user-created profile that happens to use the reserved ID.
+                if (profileIdConflict && !matchingProfileFound) continue;
 
                 // New bundled profiles are installed even when the user already has profiles.
                 // Existing profiles are only refreshed when the app version changes.
