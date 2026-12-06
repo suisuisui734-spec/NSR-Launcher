@@ -7,6 +7,10 @@ namespace {
 enum class Op { Nop, MovImm, MovReg, AddReg, SubReg, XorReg, CmpReg, TestReg, Jcc };
 struct Decoded { size_t size; Op op; uint8_t dst; uint8_t src; uint32_t imm; bool flags; uint8_t cond=0; int32_t rel=0; };
 constexpr uint32_t kCtx=8, kGprBase=9;
+uint8_t x86ConditionToA64(uint8_t cc) {
+ static constexpr uint8_t map[16]={6,7,2,3,0,1,9,8,4,5,0,0,11,10,13,12};
+ return map[cc&15u];
+}
 bool u8(const uint8_t* p,size_t n,size_t at,uint8_t& v){if(at>=n)return false;v=p[at];return true;}
 bool u32(const uint8_t* p,size_t n,size_t at,uint32_t& v){
  if(at>n||n-at<4)return false;
@@ -49,10 +53,6 @@ uint32_t ldr(uint32_t t,uint32_t off){return 0xB9400000u|((off/4u)<<10)|(kCtx<<5
 uint32_t str(uint32_t s,uint32_t off){return 0xB9000000u|((off/4u)<<10)|(kCtx<<5)|s;}
 uint32_t branchCond(uint8_t cc,int32_t words){return 0x54000000u|((uint32_t(words)&0x7ffffu)<<5)|cc;}
 uint32_t branch(int32_t words){return 0x14000000u|(uint32_t(words)&0x03ffffffu);}
-uint8_t x86ConditionToA64(uint8_t cc) {
- static constexpr uint8_t map[16]={6,7,2,3,0,1,9,8,4,5,0,0,11,10,13,12};
- return map[cc&15u];
-}
 } // namespace
 std::vector<uint8_t> CompileResult::machine_code() const{
  std::vector<uint8_t> out;out.reserve(aarch64_words.size()*4);
