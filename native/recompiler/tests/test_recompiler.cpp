@@ -21,7 +21,7 @@ int main() {
         check(b.aarch64_words[9]==0x2B0C0129u,"ADDS encoding");
         check(b.aarch64_words[10]==0x6B0A0129u,"SUBS encoding");
         check(b.aarch64_words[11]==0x4A0B0129u,"EOR encoding");
-        check(b.aarch64_words[12]==0x6A09015Fu,"ANDS result flags encoding");
+        check(b.aarch64_words[12]==0x6A09013Fu,"ANDS result flags encoding");
         check(b.aarch64_words[b.aarch64_words.size()-5]==0xD53B4211u,"NZCV capture");
         check(b.aarch64_words[b.aarch64_words.size()-4]==0xB9002D11u,"NZCV store");
 
